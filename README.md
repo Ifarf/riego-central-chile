@@ -54,6 +54,9 @@ What it does:
 - **Rainfall:** the model and the station agree closely for this season, which was unusually wet in Curicó.
 - **ET0:** the station gives about one third less ET0 than the model. The main driver is wind: the station's mean wind speed over the season was 0.32 m/s, much lower than the model's. With the station data and a constant 2 m/s wind, seasonal ET0 would be about 1,126 mm. Whether the low wind reflects a sheltered site or a sensor issue is still to be checked.
 
+![ET0 calculated vs INIA](resultados/inia_dispersion_et0.png)
+
+![Station vs model](resultados/inia_vs_open_meteo_mensual.png)
 ### Data source
 
 Weather data: **Red Agrometeorológica de INIA** ([agrometeorologia.cl](https://agrometeorologia.cl)), a collaboration between INIA and the institutions that hold agreements with INIA.
