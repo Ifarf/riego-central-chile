@@ -1,0 +1,6 @@
+cultivo,entre_hilera_m,sobre_hilera_m,emisores_por_unidad,caudal_emisor_lph,eficiencia,nota
+Cerezo,4.5,2.5,6,2.0,0.90,"Supuesto: marco 4,5 x 2,5 m; 6 goteros de 2 L/h por planta"
+Manzano,4.0,1.5,3,2.0,0.90,"Supuesto: marco 4 x 1,5 m; 3 goteros de 2 L/h por planta"
+Nogal,7.0,5.0,14,2.0,0.90,"Supuesto: marco 7 x 5 m; doble línea, 14 goteros de 2 L/h por planta"
+Arándano,3.0,0.8,4,1.0,0.90,"Supuesto: hileras a 3 m, plantas a 0,8 m; 4 goteros de 1 L/h por planta"
+Maíz,0.75,0.2,1,1.0,0.90,"Supuesto: cinta por hilera a 0,75 m, emisores de 1 L/h cada 0,2 m (unidad = emisor)"
