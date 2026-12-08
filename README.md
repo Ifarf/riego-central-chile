@@ -26,6 +26,7 @@ python3 calcular_et0.py       # Stage 1: Open-Meteo data
 python3 calcular_et0_inia.py  # Stage 1b: INIA station (run after Stage 1 to include the comparison)
 python3 calcular_etc.py       # Stage 2: crop ETc (run after Stage 1b)
 python3 calcular_riego.py     # Stage 3: drip irrigation schedule (run after Stage 2)
+python3 calcular_balance_historico.py  # Stage 4: 35 seasons, megadrought comparison
 ```
 
 To use another location or season, change `LUGAR`, `LATITUD`, `LONGITUD`, `FECHA_INICIO` and `FECHA_FIN` at the top of `calcular_et0.py`.
@@ -138,13 +139,49 @@ Irrigation time depends as much on the system design as on crop demand: maize dr
 - No soil water storage: winter and spring rain stored in the soil is not carried over to summer, so early-season needs may be overestimated.
 - System data are assumptions and should be replaced with real design values for a specific field.
 
+## Stage 4: 35 seasons and the central Chile megadrought
+
+`calcular_balance_historico.py` repeats the Stage 2 and 3 calculations for 35 seasons (1990-1991 to 2024-2025) at the coordinates of the INIA Los Niches station, using daily rainfall and ET0 from Open-Meteo (saved in `datos_open_meteo/`). It compares the 20 seasons before 2010 with the 15 seasons of the megadrought, which began in 2010.
+
+INIA does not have a 35-year record for this station, so this stage uses the model. As shown in Stage 1b, the model gives higher ET0 than the station, so absolute irrigation volumes here are higher than in Stage 3. The focus is the comparison between periods.
+
+### Results
+
+| Average per season | Before 2010 | Megadrought | Change |
+|---|---|---|---|
+| Rainfall | 1,071 mm | 838 mm | −21.8% |
+| ET0 | 1,278 mm | 1,284 mm | +0.5% |
+| Cherry irrigation | 10,853 m³/ha | 11,309 m³/ha | +4.2% |
+| Apple irrigation | 10,320 m³/ha | 10,809 m³/ha | +4.7% |
+| Walnut irrigation | 9,451 m³/ha | 9,809 m³/ha | +3.8% |
+| Blueberry irrigation | 9,104 m³/ha | 9,422 m³/ha | +3.5% |
+| Maize irrigation | 6,844 m³/ha | 7,094 m³/ha | +3.7% |
+
+Driest season: 1998-1999 (420 mm). Wettest season: 2023-2024 (1,607 mm).
+
+### What this shows
+
+- Rainfall fell by about a fifth during the megadrought, while ET0 stayed practically the same.
+- Crop irrigation needs rose only about 4%. Most rain falls in winter, when deciduous crops are dormant and demand is low, so less winter rain barely changes the summer irrigation requirement in this model.
+- The main impact of the megadrought on irrigated agriculture is therefore on **water supply** (less water stored in soils, reservoirs, snowpack and rivers for the summer), not on crop demand. Supply is not modelled here.
+
+![Rainfall by season](resultados/historico_lluvia_temporadas.png)
+
+![Irrigation by season](resultados/historico_riego_cultivos.png)
+
+### Limitations
+
+- Model data (Open-Meteo), not station records.
+- Same monthly method as Stage 3, with no soil water carried over between months: winter rain that recharges the soil is not credited, which is also why demand barely responds to winter rainfall.
+- Crop dates and irrigation systems are the same every season.
+
 ## Roadmap
 
 - [x] Stage 1: daily ET0 with FAO-56
 - [x] Stage 1b: validation with a real INIA station
 - [x] Stage 2: crop evapotranspiration (ETc) for cherry, walnut, blueberry, apple and maize
 - [x] Stage 3: drip irrigation scheduling (hours per day)
-- [ ] Stage 4: multi-year water balance during the central Chile megadrought
+- [x] Stage 4: multi-year water balance during the central Chile megadrought
 - [ ] Stage 5: interactive app with Streamlit
 
 ## Reference
