@@ -21,9 +21,10 @@ What it does:
 
 ```bash
 pip install -r requirements.txt
-python test_et0.py           # checks the calculation
-python calcular_et0.py       # Stage 1: Open-Meteo data
-python calcular_et0_inia.py  # Stage 1b: INIA station (run after Stage 1 to include the comparison)
+python3 test_et0.py           # checks the calculation
+python3 calcular_et0.py       # Stage 1: Open-Meteo data
+python3 calcular_et0_inia.py  # Stage 1b: INIA station (run after Stage 1 to include the comparison)
+python3 calcular_etc.py       # Stage 2: crop ETc (run after Stage 1b)
 ```
 
 To use another location or season, change `LUGAR`, `LATITUD`, `LONGITUD`, `FECHA_INICIO` and `FECHA_FIN` at the top of `calcular_et0.py`.
@@ -57,17 +58,56 @@ What it does:
 ![ET0 calculated vs INIA](resultados/inia_dispersion_et0.png)
 
 ![Station vs model](resultados/inia_vs_open_meteo_mensual.png)
+
 ### Data source
 
 Weather data: **Red Agrometeorológica de INIA** ([agrometeorologia.cl](https://agrometeorologia.cl)), a collaboration between INIA and the institutions that hold agreements with INIA.
 
 ![Red Agrometeorológica INIA](https://agrometeorologia.cl/assets/img/agrometeorologia-logo.png)
 
+## Stage 2: Crop evapotranspiration (ETc)
+
+`calcular_etc.py` calculates daily crop evapotranspiration for five crops common in central Chile, using **ETc = Kc × ET0** (FAO-56, equation 56) and the station ET0 from Stage 1b.
+
+- `kc_fao56.py` builds the FAO-56 crop coefficient curve: constant Kc ini, linear rise to Kc mid, constant Kc mid, linear decline to Kc end. Outside the growing season (winter dormancy or before sowing) Kc is set to 0.
+- `kc_cultivos.csv` holds the Kc values, start dates and stage lengths for each crop, with the source of each value. It can be edited to test other dates or coefficients.
+
+| Crop | Kc ini / mid / end | Start (Curicó) | Source of Kc |
+|---|---|---|---|
+| Cherry | 0.50 / 1.20 / 0.95 | Budbreak 1 Sep | FAO-56 Table 12: apples, cherries, pears, active ground cover, killing frost |
+| Apple | 0.50 / 1.20 / 0.95 | Budbreak 20 Sep | Same as cherry |
+| Walnut | 0.50 / 1.10 / 0.65 | Budbreak 1 Oct | FAO-56 Table 12: walnut orchard |
+| Blueberry | 0.30 / 1.05 / 0.50 | Budbreak 15 Aug | FAO-56 Table 12: berries (bushes). FAO-56 has no blueberry-specific values |
+| Maize (grain) | 0.30 / 1.20 / 0.35 | Sowing 15 Oct | FAO-56 Table 12: maize, field (grain) |
+
+Stage lengths come from FAO-56 Table 11 (deciduous orchard, walnuts and maize grain), shifted to Southern Hemisphere dates for Curicó. FAO-56 has no stage lengths for blueberry, so those are my own assumption.
+
+### Results (2023-2024 season, INIA station ET0)
+
+| Crop | Season | ETc (mm) | Rain during season (mm) |
+|---|---|---|---|
+| Cherry | 1 Sep – 27 Apr | 768 | 340 |
+| Apple | 20 Sep – 16 May | 738 | 267 |
+| Walnut | 1 Oct – 7 Apr | 647 | 183 |
+| Blueberry | 15 Aug – 10 Apr | 654 | 758 |
+| Maize | 15 Oct – 12 Mar | 478 | 150 |
+
+Most of the rain falls at the start of the season (August–October), while peak demand is in December–February with almost no rain. These ETc values inherit the low ET0 of the station (see Stage 1b); with Open-Meteo ET0 they would be considerably higher.
+
+![Kc curves](resultados/etc_curvas_kc.png)
+
+![Monthly ETc by crop](resultados/etc_mensual_por_cultivo.png)
+
+### Limitations
+
+- Tabulated Kc mid and Kc end values were not yet adjusted for local wind and humidity (FAO-56, equation 62).
+- Dates and stage lengths are typical values, not measured phenology from a specific orchard.
+
 ## Roadmap
 
 - [x] Stage 1: daily ET0 with FAO-56
 - [x] Stage 1b: validation with a real INIA station
-- [ ] Stage 2: crop evapotranspiration (ETc) for cherry, walnut, blueberry, apple and maize
+- [x] Stage 2: crop evapotranspiration (ETc) for cherry, walnut, blueberry, apple and maize
 - [ ] Stage 3: drip irrigation scheduling (hours per sector)
 - [ ] Stage 4: multi-year water balance during the central Chile megadrought
 - [ ] Stage 5: interactive app with Streamlit

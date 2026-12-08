@@ -1,0 +1,6 @@
+cultivo,crop,kc_ini,kc_mid,kc_end,inicio,dias_ini,dias_des,dias_med,dias_fin,fuente_kc,fuente_etapas
+Cerezo,Cherry,0.50,1.20,0.95,09-01,30,50,130,30,"FAO-56 Tabla 12: Apples, Cherries, Pears - active ground cover, killing frost","FAO-56 Tabla 11: Deciduous orchard (Calif.), fecha ajustada a brotación en Curicó"
+Manzano,Apple,0.50,1.20,0.95,09-20,30,50,130,30,"FAO-56 Tabla 12: Apples, Cherries, Pears - active ground cover, killing frost","FAO-56 Tabla 11: Deciduous orchard (Calif.), fecha ajustada a brotación en Curicó"
+Nogal,Walnut,0.50,1.10,0.65,10-01,20,10,130,30,"FAO-56 Tabla 12: Walnut orchard","FAO-56 Tabla 11: Walnuts (Utah), fecha ajustada a brotación en Curicó"
+Arándano,Blueberry,0.30,1.05,0.50,08-15,30,50,120,40,"FAO-56 Tabla 12: Berries (bushes) - no hay valor específico para arándano","Supuesto propio: FAO-56 no tiene etapas para arándano"
+Maíz,Maize,0.30,1.20,0.35,10-15,30,40,50,30,"FAO-56 Tabla 12: Maize, field (grain); Kc ini del grupo Cereals; Kc end para cosecha en seco","FAO-56 Tabla 11: Maize grain (Spain/Calif.), siembra ajustada a Curicó"
