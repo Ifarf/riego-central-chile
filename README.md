@@ -25,6 +25,7 @@ python3 test_et0.py           # checks the calculation
 python3 calcular_et0.py       # Stage 1: Open-Meteo data
 python3 calcular_et0_inia.py  # Stage 1b: INIA station (run after Stage 1 to include the comparison)
 python3 calcular_etc.py       # Stage 2: crop ETc (run after Stage 1b)
+python3 calcular_riego.py     # Stage 3: drip irrigation schedule (run after Stage 2)
 ```
 
 To use another location or season, change `LUGAR`, `LATITUD`, `LONGITUD`, `FECHA_INICIO` and `FECHA_FIN` at the top of `calcular_et0.py`.
@@ -103,12 +104,46 @@ Most of the rain falls at the start of the season (August–October), while peak
 - Tabulated Kc mid and Kc end values were not yet adjusted for local wind and humidity (FAO-56, equation 62).
 - Dates and stage lengths are typical values, not measured phenology from a specific orchard.
 
+## Stage 3: Drip irrigation scheduling
+
+`calcular_riego.py` turns crop water demand into an irrigation schedule, month by month:
+
+1. **Effective rainfall (Pe)** with the USDA Soil Conservation Service method used in FAO's CROPWAT: Pe = P × (125 − 0.2 P) / 125 for P ≤ 250 mm/month, and Pe = 125 + 0.1 P above that. Pe is capped at the month's ETc.
+2. **Net irrigation requirement** = ETc − Pe.
+3. **Gross irrigation requirement** = net / system efficiency (0.90 for drip).
+4. **Volume**: 1 mm = 10 m³/ha.
+5. **Irrigation time**: application rate (mm/h) = emitters × flow (L/h) / area per plant (m²); hours per day = gross mm/day / application rate.
+
+The irrigation system for each crop (plant spacing, emitters per plant, emitter flow, efficiency) is in `riego_goteo.csv`. These are typical assumptions for central Chile, not data from a specific field.
+
+### Results (2023-2024 season, INIA station ET0)
+
+| Crop | Spacing | Emitters | Gross irrigation (m³/ha) | Peak month (Jan) |
+|---|---|---|---|---|
+| Cherry | 4.5 × 2.5 m | 6 × 2 L/h per tree | 6,321 | 5.9 mm/day → 5.6 h/day |
+| Apple | 4.0 × 1.5 m | 3 × 2 L/h per tree | 6,048 | 5.9 mm/day → 5.9 h/day |
+| Walnut | 7.0 × 5.0 m | 14 × 2 L/h per tree | 5,706 | 5.4 mm/day → 6.8 h/day |
+| Blueberry | 3.0 × 0.8 m | 4 × 1 L/h per plant | 5,390 | 5.2 mm/day → 3.1 h/day |
+| Maize | 0.75 m rows | drip tape, 1 L/h every 0.2 m | 4,636 | 5.9 mm/day → 0.9 h/day |
+
+Irrigation time depends as much on the system design as on crop demand: maize drip tape applies 6.7 mm/h, so it needs less than an hour a day, while the walnut system applies 0.8 mm/h and needs almost 7 hours.
+
+![Irrigation hours per day](resultados/riego_horas_dia.png)
+
+![Seasonal irrigation volume](resultados/riego_volumen_temporada.png)
+
+### Limitations
+
+- Monthly time step: rain that falls in a few large events is spread over the whole month.
+- No soil water storage: winter and spring rain stored in the soil is not carried over to summer, so early-season needs may be overestimated.
+- System data are assumptions and should be replaced with real design values for a specific field.
+
 ## Roadmap
 
 - [x] Stage 1: daily ET0 with FAO-56
 - [x] Stage 1b: validation with a real INIA station
 - [x] Stage 2: crop evapotranspiration (ETc) for cherry, walnut, blueberry, apple and maize
-- [ ] Stage 3: drip irrigation scheduling (hours per sector)
+- [x] Stage 3: drip irrigation scheduling (hours per day)
 - [ ] Stage 4: multi-year water balance during the central Chile megadrought
 - [ ] Stage 5: interactive app with Streamlit
 
