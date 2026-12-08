@@ -16,19 +16,19 @@ Pasos (a escala mensual):
 Los datos del sistema de riego (marco de plantación, goteros, caudal, eficiencia)
 están en riego_goteo.csv. Son supuestos típicos: edítalos para un campo real.
 
-Usa la ETc de la etapa 2 (resultados/etc_diaria.csv, con ET0 de la estación INIA).
+Usa la ETc de la etapa 2 (resultados/etc_diaria.csv, con ET0 de la estación INIA)
+y calcula el programa de cada temporada definida en config.py.
 
 Ejecutar con:  python3 calcular_riego.py   (después de calcular_etc.py)
 """
 
-from pathlib import Path
-
 import matplotlib.pyplot as plt
 import pandas as pd
 
-ARCHIVO_ETC = Path("resultados") / "etc_diaria.csv"
-ARCHIVO_RIEGO = Path("riego_goteo.csv")
-CARPETA_RESULTADOS = Path("resultados")
+from config import CARPETA_RESULTADOS, TEMPORADA_PRINCIPAL, nombre_temporada
+
+ARCHIVO_ETC = CARPETA_RESULTADOS / "etc_diaria.csv"
+ARCHIVO_RIEGO = "riego_goteo.csv"
 
 
 def lluvia_efectiva_usda(lluvia_mes):
@@ -70,17 +70,18 @@ def programa_mensual(etc_diaria, sistema):
     return mensual.round(2)
 
 
-def graficar(programas, resumen):
+def graficar(programas_principal, resumen, nombres):
     CARPETA_RESULTADOS.mkdir(exist_ok=True)
+    texto_principal = nombre_temporada(TEMPORADA_PRINCIPAL)
 
-    # Gráfico 1: horas de riego por día, mes a mes
+    # Gráfico 1: horas de riego por día, mes a mes (temporada más reciente)
     horas = pd.DataFrame({
-        p["cultivo"].iloc[0]: p["horas_dia"] for p in programas
+        p["cultivo"].iloc[0]: p["horas_dia"] for p in programas_principal
     }).fillna(0)
     horas.index = horas.index.strftime("%b %Y")
     fig, ax = plt.subplots(figsize=(11, 4.5))
     horas.plot(kind="bar", ax=ax, width=0.8)
-    ax.set_title("Tiempo de riego por goteo – horas por día (promedio de cada mes)")
+    ax.set_title(f"Tiempo de riego por goteo – horas por día, temporada {texto_principal}")
     ax.set_ylabel("horas/día")
     ax.set_xlabel("")
     ax.tick_params(axis="x", rotation=45)
@@ -89,13 +90,19 @@ def graficar(programas, resumen):
     fig.savefig(CARPETA_RESULTADOS / "riego_horas_dia.png", dpi=150)
     plt.close(fig)
 
-    # Gráfico 2: volumen de riego de la temporada (m3/ha)
-    fig, ax = plt.subplots(figsize=(9, 4.5))
-    ax.bar(resumen.index, resumen["volumen_m3_ha"])
-    for i, valor in enumerate(resumen["volumen_m3_ha"]):
-        ax.text(i, valor, f"{valor:,.0f}".replace(",", "."), ha="center", va="bottom")
-    ax.set_title("Volumen de riego bruto de la temporada 2023-2024")
+    # Gráfico 2: volumen de riego de cada cultivo en cada temporada (m3/ha)
+    volumen = resumen.pivot(index="cultivo", columns="temporada", values="volumen_m3_ha")
+    volumen = volumen.loc[nombres]
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    volumen.plot(kind="bar", ax=ax, width=0.75)
+    for contenedor in ax.containers:
+        ax.bar_label(contenedor, fmt="{:,.0f}", fontsize=7, rotation=90, padding=2)
+    ax.set_title("Volumen de riego bruto por temporada")
     ax.set_ylabel("m³/ha")
+    ax.set_xlabel("")
+    ax.tick_params(axis="x", rotation=0)
+    ax.set_ylim(0, volumen.values.max() * 1.15)
+    ax.legend(title="Temporada")
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
     fig.savefig(CARPETA_RESULTADOS / "riego_volumen_temporada.png", dpi=150)
@@ -105,33 +112,46 @@ def graficar(programas, resumen):
 def main():
     etc_diaria = pd.read_csv(ARCHIVO_ETC, parse_dates=["fecha"]).set_index("fecha")
     sistemas = pd.read_csv(ARCHIVO_RIEGO)
+    nombres = list(sistemas["cultivo"])
 
-    programas = [programa_mensual(etc_diaria, s) for _, s in sistemas.iterrows()]
-    todos = pd.concat(programas)
+    programas = []          # todos los meses de todas las temporadas
+    programas_principal = []
+    filas_resumen = []
+    for anio, datos in etc_diaria.groupby("temporada"):
+        for _, sistema in sistemas.iterrows():
+            programa = programa_mensual(datos, sistema)
+            programa.insert(0, "temporada", nombre_temporada(anio))
+            programas.append(programa)
+            if anio == TEMPORADA_PRINCIPAL:
+                programas_principal.append(programa)
+            pico = programa["bruta_mm"].idxmax()
+            filas_resumen.append({
+                "temporada": nombre_temporada(anio),
+                "cultivo": sistema["cultivo"],
+                "etc_mm": round(programa["etc_mm"].sum(), 1),
+                "lluvia_efectiva_mm": round(programa["lluvia_efectiva_mm"].sum(), 1),
+                "neta_mm": round(programa["neta_mm"].sum(), 1),
+                "bruta_mm": round(programa["bruta_mm"].sum(), 1),
+                "volumen_m3_ha": round(programa["volumen_m3_ha"].sum()),
+                "mes_pico": pico.strftime("%b %Y"),
+                "mm_dia_pico": round(programa.loc[pico, "bruta_mm_dia"], 1),
+                "horas_dia_pico": round(programa.loc[pico, "horas_dia"], 1),
+                "intensidad_mm_h": round(intensidad_aplicacion(sistema), 2),
+            })
+    resumen = pd.DataFrame(filas_resumen)
 
-    resumen = todos.groupby("cultivo", sort=False).agg(
-        etc_mm=("etc_mm", "sum"),
-        lluvia_efectiva_mm=("lluvia_efectiva_mm", "sum"),
-        neta_mm=("neta_mm", "sum"),
-        bruta_mm=("bruta_mm", "sum"),
-        volumen_m3_ha=("volumen_m3_ha", "sum"),
-        horas_dia_maximo=("horas_dia", "max"),
-    ).round(1)
-    resumen["intensidad_mm_h"] = [round(intensidad_aplicacion(s), 2)
-                                  for _, s in sistemas.iterrows()]
-
-    print("Riego por goteo – temporada 2023-2024 (ET0 estación INIA)\n")
-    print(resumen.to_string())
-    print("\nDetalle del mes de mayor demanda de cada cultivo:")
-    for p in programas:
-        pico = p.loc[p["bruta_mm"].idxmax()]
-        print(f"  {pico['cultivo']:<9} {p['bruta_mm'].idxmax():%b %Y}: "
-              f"{pico['bruta_mm_dia']:.1f} mm/día brutos -> {pico['horas_dia']:.1f} h de riego al día")
+    print("Riego por goteo con ET0 de la estación INIA\n")
+    print("Volumen de riego bruto (m3/ha):")
+    print(resumen.pivot(index="cultivo", columns="temporada", values="volumen_m3_ha")
+          .loc[nombres].to_string())
+    print("\nHoras de riego al día en el mes de mayor demanda:")
+    print(resumen.pivot(index="cultivo", columns="temporada", values="horas_dia_pico")
+          .loc[nombres].to_string())
 
     CARPETA_RESULTADOS.mkdir(exist_ok=True)
-    todos.to_csv(CARPETA_RESULTADOS / "riego_programa_mensual.csv", index_label="mes")
-    resumen.to_csv(CARPETA_RESULTADOS / "riego_resumen_temporada.csv")
-    graficar(programas, resumen)
+    pd.concat(programas).to_csv(CARPETA_RESULTADOS / "riego_programa_mensual.csv", index_label="mes")
+    resumen.to_csv(CARPETA_RESULTADOS / "riego_resumen_temporadas.csv", index=False)
+    graficar(programas_principal, resumen, nombres)
     print(f"\nResultados guardados en la carpeta '{CARPETA_RESULTADOS}/'")
 
 

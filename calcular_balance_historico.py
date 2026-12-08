@@ -1,12 +1,13 @@
 """
-Etapa 4: balance hídrico de 35 temporadas (1990-1991 a 2024-2025) y la megasequía.
+Etapa 4: balance hídrico desde la temporada 1990-1991 hasta la más reciente, y la megasequía.
 
 Pregunta: ¿cuánto cambiaron la lluvia, la ET0 y la necesidad de riego de los
 cultivos desde que empezó la megasequía de Chile central (2010)?
 
 Qué hace:
-  1. Descarga de Open-Meteo la lluvia y la ET0 diarias de 35 temporadas
+  1. Descarga de Open-Meteo la lluvia y la ET0 diarias de todas las temporadas
      (julio a junio) en las coordenadas de la estación INIA San Jorge Los Niches.
+     El rango de temporadas se define en config.py.
      Los datos se guardan en datos_open_meteo/ para no descargarlos de nuevo.
   2. Para cada temporada calcula la lluvia total, la ET0 total y el riego bruto
      de los cinco cultivos, con los mismos métodos de las etapas 2 y 3
@@ -21,28 +22,25 @@ lo importante aquí es la comparación entre periodos.
 Ejecutar con:  python3 calcular_balance_historico.py
 """
 
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
 import requests
 
 from calcular_riego import programa_mensual
+from config import (ARCHIVO_HISTORICO, CARPETA_RESULTADOS, INICIO_MEGASEQUIA,
+                    LATITUD_ESTACION, LONGITUD_ESTACION, PRIMERA_TEMPORADA_HISTORICA,
+                    ULTIMA_TEMPORADA_HISTORICA, temporada_de)
 from kc_fao56 import curva_kc
 
-# ---------------------------------------------------------------
-# Configuración
-# ---------------------------------------------------------------
-LATITUD = -35.0917      # estación INIA San Jorge Los Niches, Curicó
-LONGITUD = -71.1206
-PRIMERA_TEMPORADA = 1990    # temporada 1990-1991
-ULTIMA_TEMPORADA = 2024     # temporada 2024-2025
-INICIO_MEGASEQUIA = 2010    # temporada 2010-2011 en adelante
+LATITUD = LATITUD_ESTACION
+LONGITUD = LONGITUD_ESTACION
+PRIMERA_TEMPORADA = PRIMERA_TEMPORADA_HISTORICA
+ULTIMA_TEMPORADA = ULTIMA_TEMPORADA_HISTORICA
 
 URL_API = "https://archive-api.open-meteo.com/v1/archive"
-CARPETA_DATOS = Path("datos_open_meteo")
-ARCHIVO_DATOS = CARPETA_DATOS / f"historico_los_niches_{PRIMERA_TEMPORADA}-{ULTIMA_TEMPORADA + 1}.csv"
-CARPETA_RESULTADOS = Path("resultados")
+ARCHIVO_DATOS = ARCHIVO_HISTORICO
+CARPETA_DATOS = ARCHIVO_DATOS.parent
 
 
 def obtener_datos():
@@ -51,7 +49,8 @@ def obtener_datos():
         print(f"Leyendo datos guardados en {ARCHIVO_DATOS}")
         return pd.read_csv(ARCHIVO_DATOS, parse_dates=["fecha"]).set_index("fecha")
 
-    print("Descargando 35 temporadas desde Open-Meteo (puede tardar unos segundos)...")
+    n = ULTIMA_TEMPORADA - PRIMERA_TEMPORADA + 1
+    print(f"Descargando {n} temporadas desde Open-Meteo (puede tardar unos segundos)...")
     parametros = {
         "latitude": LATITUD,
         "longitude": LONGITUD,
@@ -74,11 +73,6 @@ def obtener_datos():
     CARPETA_DATOS.mkdir(exist_ok=True)
     diario.to_csv(ARCHIVO_DATOS, index_label="fecha")
     return diario
-
-
-def temporada_de(fecha):
-    """Año en que empieza la temporada agrícola (julio a junio) de una fecha."""
-    return fecha.year if fecha.month >= 7 else fecha.year - 1
 
 
 def riego_de_una_temporada(datos_temporada, anio, cultivos, sistemas):

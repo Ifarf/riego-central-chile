@@ -1,0 +1,4 @@
+temporada,dias,et0_calculada_mm,lluvia_mm,viento_medio_m_s,dias_con_et0_inia,correlacion_con_inia,error_abs_medio_mm_dia
+2023-2024,366,803,1420,0.32,344,0.997,0.07
+2024-2025,365,870,632,0.33,363,0.999,0.05
+2025-2026,365,876,540,0.35,365,0.999,0.05

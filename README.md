@@ -2,8 +2,6 @@
 
 A Python project to estimate crop water requirements in central Chile (O'Higgins and Maule regions), built step by step from the FAO-56 methodology.
 
-**Live app:** [irrigation-chile.streamlit.app](https://irrigation-chile.streamlit.app)
-
 ## Stage 1: Reference evapotranspiration (ET0)
 
 `calcular_et0.py` downloads one agricultural season (July–June) of weather data for Curicó, Maule Region, and calculates daily reference evapotranspiration with the **FAO-56 Penman-Monteith** equation.
@@ -179,7 +177,7 @@ Driest season: 1998-1999 (420 mm). Wettest season: 2023-2024 (1,607 mm).
 
 ## Stage 5: Interactive web app
 
-`app.py` is a [Streamlit](https://streamlit.io) app that puts Stages 2 and 3 in a browser. It is published at **[irrigation-chile.streamlit.app](https://irrigation-chile.streamlit.app)**. The user chooses:
+`app.py` is a [Streamlit](https://streamlit.io) app that puts Stages 2 and 3 in a browser. The user chooses:
 
 - the crop (cherry, apple, walnut, blueberry or maize);
 - the weather data: the INIA station (2023-2024) or any season from 1990 to 2024 (Open-Meteo);

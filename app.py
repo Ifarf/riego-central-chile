@@ -16,12 +16,14 @@ import pandas as pd
 import streamlit as st
 
 from calcular_riego import intensidad_aplicacion, programa_mensual
+from config import (ARCHIVO_HISTORICO, PRIMERA_TEMPORADA_HISTORICA, TEMPORADA_PRINCIPAL,
+                    TEMPORADAS_INIA, ULTIMA_TEMPORADA_HISTORICA, nombre_temporada)
 from kc_fao56 import curva_kc
 
 ARCHIVO_ET0_INIA = Path("resultados") / "inia_et0_diaria.csv"
-ARCHIVO_HISTORICO = Path("datos_open_meteo") / "historico_los_niches_1990-2025.csv"
-FUENTE_INIA = "INIA station, San Jorge Los Niches (2023-2024)"
-FUENTE_MODELO = "Open-Meteo model, 1990-2025 (choose a season)"
+FUENTE_INIA = "INIA weather station, San Jorge Los Niches"
+FUENTE_MODELO = (f"Open-Meteo model, {PRIMERA_TEMPORADA_HISTORICA}-"
+                 f"{ULTIMA_TEMPORADA_HISTORICA + 1}")
 
 NOMBRES_EN = {
     "Cerezo": "Cherry",
@@ -84,10 +86,12 @@ with st.sidebar:
     fuente = st.radio("Weather data", fuentes)
 
     if fuente == FUENTE_INIA:
-        anio = 2023
-        clima = cargar_clima_inia()
+        temporadas = sorted(TEMPORADAS_INIA, reverse=True)
+        anio = st.selectbox("Season (July to June)", temporadas, format_func=nombre_temporada)
+        clima = datos_de_temporada(cargar_clima_inia(), anio)
     else:
-        anio = st.slider("Season starting in July of", 1990, 2024, 2019)
+        anio = st.slider("Season starting in July of", PRIMERA_TEMPORADA_HISTORICA,
+                         ULTIMA_TEMPORADA_HISTORICA, TEMPORADA_PRINCIPAL)
         clima = datos_de_temporada(cargar_clima_historico(), anio)
 
     cultivo = cultivos.loc[cultivo_es].copy()
@@ -178,6 +182,7 @@ with st.expander("Method and data sources"):
 - **Gross irrigation** = (ETc − effective rain) / system efficiency. 1 mm = 10 m³/ha.
 - **Irrigation time** = gross mm/day ÷ application rate (emitters × flow ÷ area per plant).
 - **Weather data**: INIA agrometeorological network (San Jorge Los Niches station,
+  seasons {", ".join(nombre_temporada(a) for a in sorted(TEMPORADAS_INIA))};
   ET0 calculated with FAO-56 Penman-Monteith), or Open-Meteo historical model data.
   The model gives higher ET0 than the station (see the project README).
 - Monthly time step, no soil water carried over between months.

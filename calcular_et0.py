@@ -1,5 +1,8 @@
 """
-Etapa 1: ET0 diaria de una temporada agrícola en la zona central de Chile.
+Etapa 1: ET0 diaria en la zona central de Chile con datos del modelo Open-Meteo.
+
+Cubre las mismas temporadas que la estación INIA (config.py), para poder
+comparar el modelo con la estación en la etapa 1b.
 
 Qué hace:
   1. Descarga datos de clima horarios desde Open-Meteo (gratis, sin clave).
@@ -17,16 +20,18 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import requests
 
+from config import TEMPORADAS_INIA, nombre_temporada, temporada_de
 from et0_fao56 import et0_penman_monteith, viento_a_2m
 
 # ---------------------------------------------------------------
-# Configuración: cambia estos valores para otra localidad o temporada
+# Configuración: cambia estos valores para otra localidad
+# (las temporadas se definen en config.py)
 # ---------------------------------------------------------------
 LUGAR = "Curicó"
 LATITUD = -34.985      # negativa = hemisferio sur
 LONGITUD = -71.239
-FECHA_INICIO = "2023-07-01"   # temporada agrícola julio a junio
-FECHA_FIN = "2024-06-30"
+FECHA_INICIO = f"{min(TEMPORADAS_INIA)}-07-01"   # temporadas agrícolas de julio a junio
+FECHA_FIN = f"{max(TEMPORADAS_INIA) + 1}-06-30"
 
 URL_API = "https://archive-api.open-meteo.com/v1/archive"
 CARPETA_RESULTADOS = Path("resultados")
@@ -103,7 +108,7 @@ def graficar(diario):
     fig, ax = plt.subplots(figsize=(11, 4.5))
     ax.plot(diario.index, diario["et0_calculada"], label="ET0 calculada (FAO-56)")
     ax.plot(diario.index, diario["et0_openmeteo"], label="ET0 Open-Meteo", alpha=0.6)
-    ax.set_title(f"ET0 diaria – {LUGAR}, temporada {FECHA_INICIO[:4]}-{FECHA_FIN[:4]}")
+    ax.set_title(f"ET0 diaria – {LUGAR}, julio {FECHA_INICIO[:4]} a junio {FECHA_FIN[:4]}")
     ax.set_ylabel("mm/día")
     ax.legend()
     ax.grid(alpha=0.3)
@@ -144,9 +149,15 @@ def main():
 
     diferencia = (diario["et0_calculada"] - diario["et0_openmeteo"]).abs().mean()
     print(f"\nDías analizados: {len(diario)}")
-    print(f"ET0 total de la temporada: {diario['et0_calculada'].sum():.0f} mm")
-    print(f"Lluvia total de la temporada: {diario['lluvia_mm'].sum():.0f} mm")
-    print(f"Diferencia promedio con Open-Meteo: {diferencia:.2f} mm/día")
+    print(f"Diferencia promedio con la ET0 de Open-Meteo: {diferencia:.2f} mm/día\n")
+
+    # Totales por temporada (julio a junio)
+    por_temporada = diario[["et0_calculada", "lluvia_mm"]].groupby(
+        [nombre_temporada(temporada_de(f)) for f in diario.index]
+    ).sum().round(0)
+    por_temporada.columns = ["ET0 (mm)", "Lluvia (mm)"]
+    print("Totales por temporada:")
+    print(por_temporada.to_string())
     print(f"\nResultados guardados en la carpeta '{CARPETA_RESULTADOS}/'")
 
 
