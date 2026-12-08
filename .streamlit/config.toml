@@ -1,0 +1,12 @@
+[theme]
+base = "light"
+primaryColor = "#3A6B35"
+backgroundColor = "#FBF9F4"
+secondaryBackgroundColor = "#EEF1E6"
+textColor = "#2E2A24"
+linkColor = "#3A6B35"
+borderColor = "#DDD8C9"
+font = "sans-serif"
+headingFont = "serif"
+baseRadius = "0.6rem"
+chartCategoricalColors = ["#3A6B35", "#7FB3D5", "#D9822B", "#8E6C8A", "#C9B458"]
