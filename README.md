@@ -175,6 +175,24 @@ Driest season: 1998-1999 (420 mm). Wettest season: 2023-2024 (1,607 mm).
 - Same monthly method as Stage 3, with no soil water carried over between months: winter rain that recharges the soil is not credited, which is also why demand barely responds to winter rainfall.
 - Crop dates and irrigation systems are the same every season.
 
+## Stage 5: Interactive web app
+
+`app.py` is a [Streamlit](https://streamlit.io) app that puts Stages 2 and 3 in a browser. The user chooses:
+
+- the crop (cherry, apple, walnut, blueberry or maize);
+- the weather data: the INIA station (2023-2024) or any season from 1990 to 2024 (Open-Meteo);
+- the start date of the season (budbreak or sowing);
+- the drip system: row and plant spacing, emitters per plant, emitter flow and efficiency.
+
+The app shows the Kc curve, the monthly water balance (ETc, effective rain and gross irrigation), the irrigation hours per day and the full monthly schedule. It uses the same functions as the command-line scripts.
+
+To run it locally:
+
+```bash
+pip install -r requirements.txt
+python3 -m streamlit run app.py
+```
+
 ## Roadmap
 
 - [x] Stage 1: daily ET0 with FAO-56
@@ -182,7 +200,7 @@ Driest season: 1998-1999 (420 mm). Wettest season: 2023-2024 (1,607 mm).
 - [x] Stage 2: crop evapotranspiration (ETc) for cherry, walnut, blueberry, apple and maize
 - [x] Stage 3: drip irrigation scheduling (hours per day)
 - [x] Stage 4: multi-year water balance during the central Chile megadrought
-- [ ] Stage 5: interactive app with Streamlit
+- [x] Stage 5: interactive app with Streamlit
 
 ## Reference
 
