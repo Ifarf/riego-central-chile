@@ -1,17 +1,19 @@
 """
-Etapa 5: aplicación web interactiva con Streamlit.
+Etapa 5: aplicación web interactiva con Streamlit, en inglés y en español.
 
 El usuario elige un cultivo, una temporada y los datos de su sistema de goteo,
 y la app calcula la curva de Kc, la ETc, la lluvia efectiva, el riego bruto
 y las horas de riego por día. Usa las mismas funciones de las etapas 2 y 3.
 
-La interfaz está en inglés porque el proyecto está pensado para mostrarse en Canadá.
+Idioma: se elige arriba en la barra lateral. Todos los textos están en el
+diccionario TEXTOS (más abajo). Para abrir la app directo en español se puede
+compartir el link con ?lang=es al final, por ejemplo:
+    https://irrigation-chile.streamlit.app/?lang=es
+
 Los colores y la tipografía se definen en .streamlit/config.toml.
 
 Ejecutar en el computador con:  python3 -m streamlit run app.py
 """
-
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -23,23 +25,274 @@ from config import (ARCHIVO_HISTORICO, PRIMERA_TEMPORADA_HISTORICA, TEMPORADA_PR
                     TEMPORADAS_INIA, ULTIMA_TEMPORADA_HISTORICA, nombre_temporada)
 from kc_fao56 import curva_kc
 
-FUENTE_INIA = "Weather station (INIA, San Jorge Los Niches)"
-FUENTE_MODELO = (f"Climate model (Open-Meteo, {PRIMERA_TEMPORADA_HISTORICA}-"
-                 f"{ULTIMA_TEMPORADA_HISTORICA + 1})")
-
 # Colores de los gráficos (los mismos de .streamlit/config.toml)
 VERDE = "#3A6B35"
 CELESTE = "#7FB3D5"
 NARANJO = "#D9822B"
 URL_GITHUB = "https://github.com/Ifarf/riego-central-chile"
+PERIODO_MODELO = f"{PRIMERA_TEMPORADA_HISTORICA}-{ULTIMA_TEMPORADA_HISTORICA + 1}"
 
-NOMBRES_EN = {
-    "Cerezo": "Cherry",
-    "Manzano": "Apple",
-    "Nogal": "Walnut",
-    "Arándano": "Blueberry",
-    "Maíz": "Maize (grain)",
+# ---------------------------------------------------------------
+# Textos en los dos idiomas
+# ---------------------------------------------------------------
+IDIOMAS = {"en": "English", "es": "Español"}
+
+TEXTOS = {
+    "en": {
+        "titulo_pagina": "Irrigation Planner · Central Chile",
+        "titulo": "💧 Drip irrigation planner for central Chile",
+        "intro": (
+            "How much water does an orchard in Curicó need, and how long should the drip "
+            "system run each day? I built this tool as an agronomist to answer those two "
+            "questions with the FAO-56 method and real data from an INIA weather station. "
+            "Pick a crop and a season on the left, or change the drip system to see how "
+            "the schedule responds."
+        ),
+        "autora": "By Ignacia Farias Farias · Agronomist, Universidad Católica del Maule",
+        "codigo": "Code on GitHub",
+        "tu_campo": "🌱 Your field",
+        "cultivo": "Crop",
+        "datos_clima": "Weather data",
+        "fuente_inia": "Weather station (INIA, San Jorge Los Niches)",
+        "fuente_modelo": f"Climate model (Open-Meteo, {PERIODO_MODELO})",
+        "temporada": "Season (July to June)",
+        "temporada_desde": "Season starting in July of",
+        "mover_fecha": "Move budbreak or sowing date (days from {fecha})",
+        "mover_fecha_ayuda": "Negative = earlier, positive = later.",
+        "sistema": "🚿 Drip system",
+        "entre_hilera": "Row spacing (m)",
+        "sobre_hilera": "Plant spacing within row (m)",
+        "emisores": "Emitters per plant",
+        "caudal": "Emitter flow (L/h)",
+        "eficiencia": "System efficiency",
+        "eficiencia_ayuda": "Share of the applied water that reaches the roots.",
+        "sin_datos": "There is no weather data for the {temporada} season yet. "
+                     "Please choose another season.",
+        "subtitulo": "{cultivo}, season {temporada}",
+        "fuente_corta_inia": "the INIA station",
+        "fuente_corta_modelo": "the Open-Meteo model",
+        "resumen": (
+            "With weather from {fuente}, this {cultivo} field needed about "
+            "**{volumen} m³ of irrigation water per hectare** over the season. "
+            "The busiest month was **{mes}**, when the drip system had to run "
+            "about **{horas} hours a day**."
+        ),
+        "m_etc": "Crop water use (ETc)",
+        "m_etc_ayuda": "Water the crop transpires and evaporates during the season.",
+        "m_lluvia": "Rain the crop could use",
+        "m_lluvia_ayuda": "Effective rainfall (USDA method), only in months when the crop is active.",
+        "m_riego": "Irrigation water",
+        "m_riego_ayuda": "Gross irrigation, after accounting for system efficiency.",
+        "m_horas": "Peak irrigation time",
+        "m_horas_ayuda": "This drip system applies {intensidad} mm per hour.",
+        "unidad_horas": "h/day",
+        "tab_balance": "📊 Water balance",
+        "tab_programa": "🗓️ Monthly schedule",
+        "tab_metodo": "📖 How it works",
+        "kc_titulo": "Crop coefficient (Kc) through the season",
+        "kc_nota": "How much water the crop uses compared with a reference grass.",
+        "balance_titulo": "Monthly water balance (mm)",
+        "balance_nota": "What the crop needs, what the rain covers and what irrigation adds.",
+        "serie_etc": "1. Crop water use",
+        "serie_lluvia": "2. Useful rain",
+        "serie_riego": "3. Irrigation",
+        "horas_titulo": "Hours of drip irrigation per day (monthly average)",
+        "serie_horas": "Hours per day",
+        "programa_intro": "Month-by-month schedule for the options in the sidebar.",
+        "col_mes": "Month",
+        "columnas": {
+            "etc_mm": "Crop water use (mm)",
+            "lluvia_mm": "Rain (mm)",
+            "lluvia_efectiva_mm": "Useful rain (mm)",
+            "neta_mm": "Net irrigation (mm)",
+            "bruta_mm": "Gross irrigation (mm)",
+            "volumen_m3_ha": "Volume (m³/ha)",
+            "bruta_mm_dia": "Irrigation (mm/day)",
+            "horas_dia": "Hours/day",
+        },
+        "descargar": "Download this schedule (CSV)",
+        "archivo": "irrigation",
+        "metodo": """
+**1. Reference evapotranspiration (ET0).** How much water a well-watered reference grass
+would lose with that day's sun, temperature, humidity and wind. I calculate it with the
+FAO-56 Penman-Monteith equation; my values match the ones INIA publishes for the station
+(correlation 0.998).
+
+**2. Crop water use (ETc = Kc × ET0).** Each crop uses a different share of ET0, and that
+share (Kc) changes as the canopy grows. Kc values come from FAO-56 Table 12. For this crop:
+{fuente_kc}.
+
+**3. Useful rain.** Not all rain reaches the roots. I use the USDA Soil Conservation Service
+method, the same one in FAO's CROPWAT program.
+
+**4. Irrigation.** Irrigation = (crop water use − useful rain) ÷ system efficiency.
+1 mm over one hectare is 10 m³ of water.
+
+**5. Hours per day.** The drip system applies emitters × flow ÷ area per plant
+(here {intensidad} mm/h). Dividing the daily need by that rate gives the hours.
+
+**Keep in mind:** the calculation is monthly and does not carry soil water over from one
+month to the next. Kc values and drip systems are typical values for central Chile, not
+data from a specific farm. The climate model gives more ET0 than the station, mainly
+because the station records very little wind.
+
+**Data:** INIA agrometeorological network (San Jorge Los Niches station, Curicó) and
+Open-Meteo. Full details and code on [GitHub]({url}).
+""",
+        "pie": "Weather data: Red Agrometeorológica de INIA and Open-Meteo · Method: FAO-56",
+        "cultivos": {
+            "Cerezo": "Cherry", "Manzano": "Apple", "Nogal": "Walnut",
+            "Arándano": "Blueberry", "Maíz": "Maize (grain)",
+        },
+        "fuentes_kc": {
+            "Cerezo": "apples, cherries and pears with active ground cover and killing frost",
+            "Manzano": "apples, cherries and pears with active ground cover and killing frost",
+            "Nogal": "walnut orchard",
+            "Arándano": "berries (bushes), because FAO-56 has no blueberry-specific values",
+            "Maíz": "maize, field (grain)",
+        },
+        "meses": ["January", "February", "March", "April", "May", "June", "July",
+                  "August", "September", "October", "November", "December"],
+        "meses_cortos": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul",
+                         "Aug", "Sep", "Oct", "Nov", "Dec"],
+        "miles": ",",
+        "decimal": ".",
+    },
+    "es": {
+        "titulo_pagina": "Planificador de riego · Chile central",
+        "titulo": "💧 Planificador de riego por goteo para la zona central de Chile",
+        "intro": (
+            "¿Cuánta agua necesita un huerto en Curicó y cuántas horas al día tiene que "
+            "funcionar el goteo? Hice esta herramienta como ingeniera agrónoma para responder "
+            "esas dos preguntas con el método FAO-56 y datos reales de una estación "
+            "meteorológica de INIA. Elige un cultivo y una temporada a la izquierda, o cambia "
+            "el sistema de goteo para ver cómo cambia el programa de riego."
+        ),
+        "autora": "Por Ignacia Farias Farias · Ingeniera Agrónoma, Universidad Católica del Maule",
+        "codigo": "Código en GitHub",
+        "tu_campo": "🌱 Tu campo",
+        "cultivo": "Cultivo",
+        "datos_clima": "Datos de clima",
+        "fuente_inia": "Estación meteorológica (INIA, San Jorge Los Niches)",
+        "fuente_modelo": f"Modelo climático (Open-Meteo, {PERIODO_MODELO})",
+        "temporada": "Temporada (julio a junio)",
+        "temporada_desde": "Temporada que empieza en julio de",
+        "mover_fecha": "Mover fecha de brotación o siembra (días desde el {fecha})",
+        "mover_fecha_ayuda": "Negativo = antes, positivo = después.",
+        "sistema": "🚿 Sistema de goteo",
+        "entre_hilera": "Distancia entre hileras (m)",
+        "sobre_hilera": "Distancia sobre la hilera (m)",
+        "emisores": "Goteros por planta",
+        "caudal": "Caudal del gotero (L/h)",
+        "eficiencia": "Eficiencia del sistema",
+        "eficiencia_ayuda": "Parte del agua aplicada que llega a las raíces.",
+        "sin_datos": "Todavía no hay datos de clima para la temporada {temporada}. "
+                     "Elige otra temporada.",
+        "subtitulo": "{cultivo}, temporada {temporada}",
+        "fuente_corta_inia": "la estación INIA",
+        "fuente_corta_modelo": "el modelo Open-Meteo",
+        "resumen": (
+            "Con el clima de {fuente}, este campo de {cultivo} necesitó cerca de "
+            "**{volumen} m³ de agua de riego por hectárea** en la temporada. "
+            "El mes de mayor demanda fue **{mes}**, cuando el goteo tuvo que funcionar "
+            "cerca de **{horas} horas al día**."
+        ),
+        "m_etc": "Consumo del cultivo (ETc)",
+        "m_etc_ayuda": "Agua que el cultivo transpira y evapora durante la temporada.",
+        "m_lluvia": "Lluvia aprovechable",
+        "m_lluvia_ayuda": "Lluvia efectiva (método USDA), solo en los meses con cultivo activo.",
+        "m_riego": "Agua de riego",
+        "m_riego_ayuda": "Riego bruto, considerando la eficiencia del sistema.",
+        "m_horas": "Tiempo de riego en el peak",
+        "m_horas_ayuda": "Este sistema de goteo aplica {intensidad} mm por hora.",
+        "unidad_horas": "h/día",
+        "tab_balance": "📊 Balance hídrico",
+        "tab_programa": "🗓️ Programa mensual",
+        "tab_metodo": "📖 Cómo funciona",
+        "kc_titulo": "Coeficiente de cultivo (Kc) durante la temporada",
+        "kc_nota": "Cuánta agua usa el cultivo en comparación con un pasto de referencia.",
+        "balance_titulo": "Balance hídrico mensual (mm)",
+        "balance_nota": "Lo que necesita el cultivo, lo que cubre la lluvia y lo que aporta el riego.",
+        "serie_etc": "1. Consumo del cultivo",
+        "serie_lluvia": "2. Lluvia aprovechable",
+        "serie_riego": "3. Riego",
+        "horas_titulo": "Horas de riego por goteo al día (promedio mensual)",
+        "serie_horas": "Horas al día",
+        "programa_intro": "Programa mes a mes con las opciones de la barra lateral.",
+        "col_mes": "Mes",
+        "columnas": {
+            "etc_mm": "Consumo del cultivo (mm)",
+            "lluvia_mm": "Lluvia (mm)",
+            "lluvia_efectiva_mm": "Lluvia aprovechable (mm)",
+            "neta_mm": "Riego neto (mm)",
+            "bruta_mm": "Riego bruto (mm)",
+            "volumen_m3_ha": "Volumen (m³/ha)",
+            "bruta_mm_dia": "Riego (mm/día)",
+            "horas_dia": "Horas/día",
+        },
+        "descargar": "Descargar este programa (CSV)",
+        "archivo": "riego",
+        "metodo": """
+**1. Evapotranspiración de referencia (ET0).** Cuánta agua perdería un pasto de referencia
+bien regado con el sol, la temperatura, la humedad y el viento de cada día. La calculo con la
+ecuación FAO-56 Penman-Monteith, y mis valores coinciden con los que INIA publica para la
+estación (correlación 0,998).
+
+**2. Consumo del cultivo (ETc = Kc × ET0).** Cada cultivo consume una proporción distinta de
+la ET0, y esa proporción (Kc) cambia a medida que crece el follaje. Los Kc vienen de la Tabla 12
+de FAO-56. Para este cultivo: {fuente_kc}.
+
+**3. Lluvia aprovechable.** No toda la lluvia llega a las raíces. Uso el método del USDA
+Soil Conservation Service, el mismo del programa CROPWAT de FAO.
+
+**4. Riego.** Riego = (consumo del cultivo − lluvia aprovechable) ÷ eficiencia del sistema.
+1 mm sobre una hectárea son 10 m³ de agua.
+
+**5. Horas al día.** El goteo aplica goteros × caudal ÷ superficie por planta
+(aquí {intensidad} mm/h). Al dividir la necesidad diaria por esa intensidad se obtienen las horas.
+
+**A tener en cuenta:** el cálculo es mensual y no traspasa el agua del suelo de un mes a otro.
+Los Kc y los sistemas de goteo son valores típicos de la zona central, no datos de un campo
+específico. El modelo climático da más ET0 que la estación, principalmente porque la estación
+registra muy poco viento.
+
+**Datos:** Red Agrometeorológica de INIA (estación San Jorge Los Niches, Curicó) y Open-Meteo.
+Todos los detalles y el código en [GitHub]({url}).
+""",
+        "pie": "Datos de clima: Red Agrometeorológica de INIA y Open-Meteo · Método: FAO-56",
+        "cultivos": {
+            "Cerezo": "Cerezo", "Manzano": "Manzano", "Nogal": "Nogal",
+            "Arándano": "Arándano", "Maíz": "Maíz (grano)",
+        },
+        "fuentes_kc": {
+            "Cerezo": "manzano, cerezo y peral con cubierta vegetal y con heladas",
+            "Manzano": "manzano, cerezo y peral con cubierta vegetal y con heladas",
+            "Nogal": "huerto de nogal",
+            "Arándano": "berries (arbustos), porque FAO-56 no tiene valores propios para arándano",
+            "Maíz": "maíz para grano",
+        },
+        "meses": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+                  "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
+        "meses_cortos": ["ene", "feb", "mar", "abr", "may", "jun", "jul",
+                         "ago", "sep", "oct", "nov", "dic"],
+        "miles": ".",
+        "decimal": ",",
+    },
 }
+
+
+def numero(valor, decimales, t):
+    """Formatea un número con los separadores del idioma (7,330.5 en inglés; 7.330,5 en español)."""
+    texto = f"{valor:,.{decimales}f}"
+    return texto.replace(",", "§").replace(".", t["decimal"]).replace("§", t["miles"])
+
+
+def mes_largo(fecha, t):
+    return f"{t['meses'][fecha.month - 1]} {fecha.year}"
+
+
+def mes_corto(fecha, t):
+    return f"{t['meses_cortos'][fecha.month - 1]} {fecha.year}"
 
 
 # ---------------------------------------------------------------
@@ -73,73 +326,80 @@ def datos_de_temporada(datos, anio):
 
 
 # ---------------------------------------------------------------
-# Interfaz
+# Idioma
 # ---------------------------------------------------------------
-st.set_page_config(page_title="Irrigation Planner · Central Chile", page_icon="💧",
+idioma_link = st.query_params.get("lang", "en")
+if idioma_link not in IDIOMAS:
+    idioma_link = "en"
+
+st.set_page_config(page_title=TEXTOS[idioma_link]["titulo_pagina"], page_icon="💧",
                    layout="wide")
+
+with st.sidebar:
+    idioma = st.radio(
+        "Language / Idioma", list(IDIOMAS), index=list(IDIOMAS).index(idioma_link),
+        format_func=lambda codigo: IDIOMAS[codigo], horizontal=True,
+    )
+st.query_params["lang"] = idioma     # el link de la página queda con el idioma elegido
+t = TEXTOS[idioma]
+
 cultivos, sistemas = cargar_configuracion()
 
-st.title("💧 Drip irrigation planner for central Chile")
-st.markdown(
-    "How much water does an orchard in Curicó need, and how long should the drip "
-    "system run each day? I built this tool as an agronomist to answer those two "
-    "questions with the FAO-56 method and real data from an INIA weather station. "
-    "Pick a crop and a season on the left, or change the drip system to see how "
-    "the schedule responds."
-)
-st.caption(f"By Ignacia Farias Farias · Agronomist, Universidad Católica del Maule · "
-           f"[Code on GitHub]({URL_GITHUB})")
+st.title(t["titulo"])
+st.markdown(t["intro"])
+st.caption(f"{t['autora']} · [{t['codigo']}]({URL_GITHUB})")
 
 # --- Barra lateral: opciones del usuario ---
 with st.sidebar:
-    st.header("🌱 Your field")
+    st.header(t["tu_campo"])
     cultivo_es = st.selectbox(
-        "Crop", list(cultivos.index), format_func=lambda c: NOMBRES_EN.get(c, c)
+        t["cultivo"], list(cultivos.index), format_func=lambda c: t["cultivos"].get(c, c)
     )
 
-    fuentes = [FUENTE_INIA]
+    fuentes = ["inia"]
     if ARCHIVO_HISTORICO.exists():
-        fuentes.append(FUENTE_MODELO)
-    fuente = st.radio("Weather data", fuentes)
+        fuentes.append("modelo")
+    fuente = st.radio(t["datos_clima"], fuentes,
+                      format_func=lambda f: t["fuente_inia"] if f == "inia" else t["fuente_modelo"])
 
-    if fuente == FUENTE_INIA:
+    if fuente == "inia":
         temporadas = sorted(TEMPORADAS_INIA, reverse=True)
-        anio = st.selectbox("Season (July to June)", temporadas, format_func=nombre_temporada)
+        anio = st.selectbox(t["temporada"], temporadas, format_func=nombre_temporada)
         clima = datos_de_temporada(cargar_clima_inia(), anio)
     else:
-        anio = st.slider("Season starting in July of", PRIMERA_TEMPORADA_HISTORICA,
+        anio = st.slider(t["temporada_desde"], PRIMERA_TEMPORADA_HISTORICA,
                          ULTIMA_TEMPORADA_HISTORICA, TEMPORADA_PRINCIPAL)
         clima = datos_de_temporada(cargar_clima_historico(), anio)
 
     cultivo = cultivos.loc[cultivo_es].copy()
+    fecha_base = pd.Timestamp(f"2001-{cultivo['inicio']}")
     desfase = st.slider(
-        f"Move budbreak or sowing date (days from {cultivo['inicio']})", -30, 30, 0,
-        help="Negative = earlier, positive = later.",
+        t["mover_fecha"].format(fecha=f"{fecha_base.day} {t['meses_cortos'][fecha_base.month - 1]}"),
+        -30, 30, 0, help=t["mover_fecha_ayuda"],
     )
-    inicio = pd.Timestamp(f"2001-{cultivo['inicio']}") + pd.Timedelta(days=desfase)
+    inicio = fecha_base + pd.Timedelta(days=desfase)
     cultivo["inicio"] = inicio.strftime("%m-%d")
 
-    st.header("🚿 Drip system")
+    st.header(t["sistema"])
     base = sistemas.loc[cultivo_es]
     sistema = {
         "cultivo": cultivo_es,
-        "entre_hilera_m": st.number_input("Row spacing (m)", 0.1, 15.0,
+        "entre_hilera_m": st.number_input(t["entre_hilera"], 0.1, 15.0,
                                           float(base["entre_hilera_m"]), 0.05),
-        "sobre_hilera_m": st.number_input("Plant spacing within row (m)", 0.05, 15.0,
+        "sobre_hilera_m": st.number_input(t["sobre_hilera"], 0.05, 15.0,
                                           float(base["sobre_hilera_m"]), 0.05),
-        "emisores_por_unidad": st.number_input("Emitters per plant", 1, 50,
+        "emisores_por_unidad": st.number_input(t["emisores"], 1, 50,
                                                int(base["emisores_por_unidad"])),
-        "caudal_emisor_lph": st.number_input("Emitter flow (L/h)", 0.1, 20.0,
+        "caudal_emisor_lph": st.number_input(t["caudal"], 0.1, 20.0,
                                              float(base["caudal_emisor_lph"]), 0.1),
-        "eficiencia": st.slider("System efficiency", 0.60, 1.00,
+        "eficiencia": st.slider(t["eficiencia"], 0.60, 1.00,
                                 float(base["eficiencia"]), 0.01,
-                                help="Share of the applied water that reaches the roots."),
+                                help=t["eficiencia_ayuda"]),
     }
 
 # --- Cálculos (mismas funciones de las etapas 2 y 3) ---
 if clima.empty:
-    st.warning(f"There is no weather data for the {nombre_temporada(anio)} season yet. "
-               "Please choose another season.")
+    st.warning(t["sin_datos"].format(temporada=nombre_temporada(anio)))
     st.stop()
 
 tabla = clima[["lluvia_mm"]].copy()
@@ -148,117 +408,81 @@ tabla[f"etc_{cultivo_es}"] = tabla[f"kc_{cultivo_es}"] * clima["et0_mm"]
 programa = programa_mensual(tabla, pd.Series(sistema))
 intensidad = intensidad_aplicacion(sistema)
 
-nombre_cultivo = NOMBRES_EN.get(cultivo_es, cultivo_es)
+nombre_cultivo = t["cultivos"].get(cultivo_es, cultivo_es)
 mes_pico = programa["bruta_mm"].idxmax()
 volumen_total = programa["volumen_m3_ha"].sum()
 horas_pico = programa.loc[mes_pico, "horas_dia"]
-fuente_corta = "the INIA station" if fuente == FUENTE_INIA else "the Open-Meteo model"
+fuente_corta = t["fuente_corta_inia"] if fuente == "inia" else t["fuente_corta_modelo"]
 
 # --- Resumen en palabras ---
-st.subheader(f"{nombre_cultivo}, season {nombre_temporada(anio)}")
-st.markdown(
-    f"With weather from {fuente_corta}, this {nombre_cultivo.lower()} field needed about "
-    f"**{volumen_total:,.0f} m³ of irrigation water per hectare** over the season. "
-    f"The busiest month was **{mes_pico:%B %Y}**, when the drip system had to run "
-    f"about **{horas_pico:.1f} hours a day**."
-)
+st.subheader(t["subtitulo"].format(cultivo=nombre_cultivo, temporada=nombre_temporada(anio)))
+st.markdown(t["resumen"].format(
+    fuente=fuente_corta,
+    cultivo=nombre_cultivo.lower(),
+    volumen=numero(volumen_total, 0, t),
+    mes=mes_largo(mes_pico, t),
+    horas=numero(horas_pico, 1, t),
+))
 
 c1, c2, c3, c4 = st.columns(4)
 with c1.container(border=True):
-    st.metric("Crop water use (ETc)", f"{programa['etc_mm'].sum():.0f} mm",
-              help="Water the crop transpires and evaporates during the season.")
+    st.metric(t["m_etc"], f"{numero(programa['etc_mm'].sum(), 0, t)} mm", help=t["m_etc_ayuda"])
 with c2.container(border=True):
-    st.metric("Rain the crop could use", f"{programa['lluvia_efectiva_mm'].sum():.0f} mm",
-              help="Effective rainfall (USDA method), only in months when the crop is active.")
+    st.metric(t["m_lluvia"], f"{numero(programa['lluvia_efectiva_mm'].sum(), 0, t)} mm",
+              help=t["m_lluvia_ayuda"])
 with c3.container(border=True):
-    st.metric("Irrigation water", f"{volumen_total:,.0f} m³/ha",
-              help="Gross irrigation, after accounting for system efficiency.")
+    st.metric(t["m_riego"], f"{numero(volumen_total, 0, t)} m³/ha", help=t["m_riego_ayuda"])
 with c4.container(border=True):
-    st.metric("Peak irrigation time", f"{horas_pico:.1f} h/day",
-              help=f"This drip system applies {intensidad:.2f} mm per hour.")
+    st.metric(t["m_horas"], f"{numero(horas_pico, 1, t)} {t['unidad_horas']}",
+              help=t["m_horas_ayuda"].format(intensidad=numero(intensidad, 2, t)))
 
 # --- Pestañas ---
 tab_balance, tab_programa, tab_metodo = st.tabs(
-    ["📊 Water balance", "🗓️ Monthly schedule", "📖 How it works"]
+    [t["tab_balance"], t["tab_programa"], t["tab_metodo"]]
 )
 
 with tab_balance:
     col_izq, col_der = st.columns(2)
     with col_izq:
-        st.markdown("**Crop coefficient (Kc) through the season**")
-        st.caption("How much water the crop uses compared with a reference grass.")
+        st.markdown(f"**{t['kc_titulo']}**")
+        st.caption(t["kc_nota"])
         st.line_chart(tabla[f"kc_{cultivo_es}"].rename("Kc"), color=VERDE)
     with col_der:
-        st.markdown("**Monthly water balance (mm)**")
-        st.caption("What the crop needs, what the rain covers and what irrigation adds.")
+        st.markdown(f"**{t['balance_titulo']}**")
+        st.caption(t["balance_nota"])
         balance = programa[["etc_mm", "lluvia_efectiva_mm", "bruta_mm"]].rename(columns={
-            "etc_mm": "1. Crop water use",
-            "lluvia_efectiva_mm": "2. Useful rain",
-            "bruta_mm": "3. Irrigation",
+            "etc_mm": t["serie_etc"],
+            "lluvia_efectiva_mm": t["serie_lluvia"],
+            "bruta_mm": t["serie_riego"],
         })
-        balance.index = balance.index.strftime("%Y-%m")
+        balance.index = balance.index.strftime("%Y-%m")   # este formato mantiene el orden
         st.bar_chart(balance, stack=False, color=[VERDE, CELESTE, NARANJO])
 
-    st.markdown("**Hours of drip irrigation per day (monthly average)**")
+    st.markdown(f"**{t['horas_titulo']}**")
     horas = programa["horas_dia"].copy()
     horas.index = horas.index.strftime("%Y-%m")
-    st.bar_chart(horas.rename("Hours per day"), color=NARANJO)
+    st.bar_chart(horas.rename(t["serie_horas"]), color=NARANJO)
 
 with tab_programa:
-    st.markdown("Month-by-month schedule for the options in the sidebar.")
-    tabla_mensual = programa[[
-        "etc_mm", "lluvia_mm", "lluvia_efectiva_mm", "neta_mm", "bruta_mm",
-        "volumen_m3_ha", "bruta_mm_dia", "horas_dia",
-    ]].rename(columns={
-        "etc_mm": "Crop water use (mm)",
-        "lluvia_mm": "Rain (mm)",
-        "lluvia_efectiva_mm": "Useful rain (mm)",
-        "neta_mm": "Net irrigation (mm)",
-        "bruta_mm": "Gross irrigation (mm)",
-        "volumen_m3_ha": "Volume (m³/ha)",
-        "bruta_mm_dia": "Irrigation (mm/day)",
-        "horas_dia": "Hours/day",
-    })
-    tabla_mensual.index = tabla_mensual.index.strftime("%b %Y")
-    st.dataframe(tabla_mensual.round(1), width="stretch")
+    st.markdown(t["programa_intro"])
+    columnas = list(t["columnas"])
+    tabla_mensual = programa[columnas].rename(columns=t["columnas"]).round(1)
+    tabla_mensual.index = [mes_corto(f, t) for f in tabla_mensual.index]
+    tabla_mensual.index.name = t["col_mes"]
+    st.dataframe(tabla_mensual, width="stretch")
     st.download_button(
-        "Download this schedule (CSV)",
-        tabla_mensual.round(1).to_csv(index_label="Month").encode("utf-8"),
-        file_name=f"irrigation_{cultivo_es.lower()}_{nombre_temporada(anio)}.csv",
+        t["descargar"],
+        tabla_mensual.to_csv().encode("utf-8"),
+        file_name=f"{t['archivo']}_{cultivo_es.lower()}_{nombre_temporada(anio)}.csv",
         mime="text/csv",
     )
 
 with tab_metodo:
-    st.markdown(
-        f"""
-**1. Reference evapotranspiration (ET0).** How much water a well-watered reference grass
-would lose with that day's sun, temperature, humidity and wind. I calculate it with the
-FAO-56 Penman-Monteith equation; my values match the ones INIA publishes for the station
-(correlation 0.998).
-
-**2. Crop water use (ETc = Kc × ET0).** Each crop uses a different share of ET0, and that
-share (Kc) changes as the canopy grows. Kc values come from FAO-56. For this crop:
-{cultivo['fuente_kc']}.
-
-**3. Useful rain.** Not all rain reaches the roots. I use the USDA Soil Conservation Service
-method, the same one in FAO's CROPWAT program.
-
-**4. Irrigation.** Irrigation = (crop water use − useful rain) ÷ system efficiency.
-1 mm over one hectare is 10 m³ of water.
-
-**5. Hours per day.** The drip system applies emitters × flow ÷ area per plant
-(here {intensidad:.2f} mm/h). Dividing the daily need by that rate gives the hours.
-
-**Keep in mind:** the calculation is monthly and does not carry soil water over from one
-month to the next. Kc values and drip systems are typical values for central Chile, not
-data from a specific farm. The climate model gives more ET0 than the station, mainly
-because the station records very little wind.
-
-**Data:** INIA agrometeorological network (San Jorge Los Niches station, Curicó) and
-Open-Meteo. Full details and code on [GitHub]({URL_GITHUB}).
-"""
-    )
+    st.markdown(t["metodo"].format(
+        fuente_kc=t["fuentes_kc"].get(cultivo_es, cultivo["fuente_kc"]),
+        intensidad=numero(intensidad, 2, t),
+        url=URL_GITHUB,
+    ))
 
 st.divider()
-st.caption("Weather data: Red Agrometeorológica de INIA and Open-Meteo · Method: FAO-56 · "
-           f"[github.com/Ifarf/riego-central-chile]({URL_GITHUB})")
+st.caption(f"{t['pie']} · [github.com/Ifarf/riego-central-chile]({URL_GITHUB})")
