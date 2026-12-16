@@ -1,0 +1,8 @@
+suelo,soil,theta_cc,theta_pmp,fuente
+Arenoso,Sand,0.12,0.045,"FAO-56 Tabla 19: punto medio de los rangos (CC 0,07-0,17; PMP 0,02-0,07)"
+Arenoso franco,Loamy sand,0.15,0.065,"FAO-56 Tabla 19: punto medio de los rangos (CC 0,11-0,19; PMP 0,03-0,10)"
+Franco arenoso,Sandy loam,0.23,0.11,"FAO-56 Tabla 19: punto medio de los rangos (CC 0,18-0,28; PMP 0,06-0,16)"
+Franco,Loam,0.25,0.12,"FAO-56 Tabla 19: punto medio de los rangos (CC 0,20-0,30; PMP 0,07-0,17)"
+Franco limoso,Silt loam,0.29,0.15,"FAO-56 Tabla 19: punto medio de los rangos (CC 0,22-0,36; PMP 0,09-0,21)"
+Franco arcillo limoso,Silty clay loam,0.335,0.205,"FAO-56 Tabla 19: punto medio de los rangos (CC 0,30-0,37; PMP 0,17-0,24)"
+Arcilloso,Clay,0.36,0.22,"FAO-56 Tabla 19: punto medio de los rangos (CC 0,32-0,40; PMP 0,20-0,24)"

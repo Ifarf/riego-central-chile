@@ -21,8 +21,10 @@ import streamlit as st
 from calcular_et0_inia import calcular_et0
 from calcular_et0_inia import cargar_datos as cargar_datos_inia
 from calcular_riego import intensidad_aplicacion, programa_mensual
-from config import (ARCHIVO_HISTORICO, PRIMERA_TEMPORADA_HISTORICA, TEMPORADA_PRINCIPAL,
+from config import (ARCHIVO_HISTORICO, PRIMERA_TEMPORADA_HISTORICA, SUELO_POR_DEFECTO,
+                    TEMPORADA_PRINCIPAL,
                     TEMPORADAS_INIA, ULTIMA_TEMPORADA_HISTORICA, nombre_temporada)
+from balance_suelo import agua_total_disponible, resumen_simulacion, simular_temporada
 from kc_fao56 import curva_kc
 
 # Colores de los gráficos (los mismos de .streamlit/config.toml)
@@ -89,6 +91,43 @@ TEXTOS = {
         "tab_balance": "📊 Water balance",
         "tab_programa": "🗓️ Monthly schedule",
         "tab_metodo": "📖 How it works",
+        "tab_diario": "💧 Daily schedule",
+        "suelo_titulo": "🟫 Soil",
+        "suelo": "Soil type",
+        "umbral": "Irrigate when this share of easily available water is used",
+        "umbral_ayuda": "Lower = more frequent, smaller irrigations. 1.0 = wait until the crop is about to be stressed.",
+        "diario_intro": (
+            "This schedule follows the soil day by day (FAO-56, chapter 8). The soil keeps the "
+            "water left by winter rain, the crop uses it, and the drip system refills it when "
+            "it reaches the threshold you chose. That tells you **when** to irrigate, not only how much."
+        ),
+        "d_riegos": "Irrigations in the season",
+        "d_primer": "First irrigation",
+        "d_volumen": "Total irrigation",
+        "d_volumen_ayuda": "Gross water with the daily soil balance. The monthly method gives {mensual} m³/ha.",
+        "d_intervalo": "Shortest interval",
+        "d_dias": "days",
+        "d_grafico": "Water available to the roots (mm)",
+        "d_grafico_nota": "When the brown line drops to the orange line, it is time to irrigate.",
+        "serie_agua": "Water available",
+        "serie_umbral": "Irrigation threshold",
+        "d_tabla": "Irrigation calendar",
+        "d_col_fecha": "Date",
+        "d_columnas": {
+            "riego_neto_mm": "Net (mm)",
+            "riego_bruto_mm": "Gross (mm)",
+            "horas_riego": "Hours",
+        },
+        "d_nota": (
+            "Assumptions: soil from FAO-56 Table 19, roots and depletion fraction from FAO-56 "
+            "Table 22, and {fw:.0%} of the soil wetted by the drip system. The soil starts at field "
+            "capacity on 1 July. Long irrigations can be split into daily pulses."
+        ),
+        "suelos": {
+            "Arenoso": "Sand", "Arenoso franco": "Loamy sand", "Franco arenoso": "Sandy loam",
+            "Franco": "Loam", "Franco limoso": "Silt loam",
+            "Franco arcillo limoso": "Silty clay loam", "Arcilloso": "Clay",
+        },
         "kc_titulo": "Crop coefficient (Kc) through the season",
         "kc_nota": "How much water the crop uses compared with a reference grass.",
         "balance_titulo": "Monthly water balance (mm)",
@@ -209,6 +248,43 @@ Open-Meteo. Full details and code on [GitHub]({url}).
         "tab_balance": "📊 Balance hídrico",
         "tab_programa": "🗓️ Programa mensual",
         "tab_metodo": "📖 Cómo funciona",
+        "tab_diario": "💧 Calendario diario",
+        "suelo_titulo": "🟫 Suelo",
+        "suelo": "Tipo de suelo",
+        "umbral": "Regar cuando se haya usado esta parte del agua fácilmente disponible",
+        "umbral_ayuda": "Más bajo = riegos más frecuentes y más cortos. 1,0 = esperar hasta justo antes del estrés.",
+        "diario_intro": (
+            "Este calendario sigue el suelo día a día (FAO-56, capítulo 8). El suelo guarda el agua "
+            "de las lluvias de invierno, el cultivo la va usando y el goteo la repone cuando llega "
+            "al umbral que elegiste. Así se sabe **cuándo** regar, no solo cuánto."
+        ),
+        "d_riegos": "Riegos en la temporada",
+        "d_primer": "Primer riego",
+        "d_volumen": "Riego total",
+        "d_volumen_ayuda": "Agua bruta con el balance diario del suelo. El método mensual da {mensual} m³/ha.",
+        "d_intervalo": "Intervalo más corto",
+        "d_dias": "días",
+        "d_grafico": "Agua disponible para la raíz (mm)",
+        "d_grafico_nota": "Cuando la línea café baja hasta la línea naranja, toca regar.",
+        "serie_agua": "Agua disponible",
+        "serie_umbral": "Umbral de riego",
+        "d_tabla": "Calendario de riegos",
+        "d_col_fecha": "Fecha",
+        "d_columnas": {
+            "riego_neto_mm": "Neto (mm)",
+            "riego_bruto_mm": "Bruto (mm)",
+            "horas_riego": "Horas",
+        },
+        "d_nota": (
+            "Supuestos: suelo según la Tabla 19 de FAO-56, raíces y fracción de agotamiento según la "
+            "Tabla 22, y {fw:.0%} del suelo mojado por el goteo. El suelo parte a capacidad de campo el "
+            "1 de julio. Los riegos largos se pueden dividir en pulsos diarios."
+        ),
+        "suelos": {
+            "Arenoso": "Arenoso", "Arenoso franco": "Arenoso franco", "Franco arenoso": "Franco arenoso",
+            "Franco": "Franco", "Franco limoso": "Franco limoso",
+            "Franco arcillo limoso": "Franco arcillo limoso", "Arcilloso": "Arcilloso",
+        },
         "kc_titulo": "Coeficiente de cultivo (Kc) durante la temporada",
         "kc_nota": "Cuánta agua usa el cultivo en comparación con un pasto de referencia.",
         "balance_titulo": "Balance hídrico mensual (mm)",
@@ -302,7 +378,9 @@ def mes_corto(fecha, t):
 def cargar_configuracion():
     cultivos = pd.read_csv("kc_cultivos.csv").set_index("cultivo", drop=False)
     sistemas = pd.read_csv("riego_goteo.csv").set_index("cultivo", drop=False)
-    return cultivos, sistemas
+    suelos = pd.read_csv("suelos_fao56.csv").set_index("suelo")
+    raices = pd.read_csv("suelo_raiz.csv").set_index("cultivo")
+    return cultivos, sistemas, suelos, raices
 
 
 @st.cache_data
@@ -343,7 +421,7 @@ with st.sidebar:
 st.query_params["lang"] = idioma     # el link de la página queda con el idioma elegido
 t = TEXTOS[idioma]
 
-cultivos, sistemas = cargar_configuracion()
+cultivos, sistemas, suelos, raices = cargar_configuracion()
 
 st.title(t["titulo"])
 st.markdown(t["intro"])
@@ -397,6 +475,15 @@ with st.sidebar:
                                 help=t["eficiencia_ayuda"]),
     }
 
+    st.header(t["suelo_titulo"])
+    lista_suelos = list(suelos.index)
+    suelo_nombre = st.selectbox(t["suelo"], lista_suelos,
+                                index=lista_suelos.index(SUELO_POR_DEFECTO),
+                                format_func=lambda x: t["suelos"].get(x, x))
+    raiz = raices.loc[cultivo_es]
+    umbral = st.slider(t["umbral"], 0.2, 1.0, float(raiz["umbral_raw"]), 0.1,
+                       help=t["umbral_ayuda"])
+
 # --- Cálculos (mismas funciones de las etapas 2 y 3) ---
 if clima.empty:
     st.warning(t["sin_datos"].format(temporada=nombre_temporada(anio)))
@@ -437,8 +524,8 @@ with c4.container(border=True):
               help=t["m_horas_ayuda"].format(intensidad=numero(intensidad, 2, t)))
 
 # --- Pestañas ---
-tab_balance, tab_programa, tab_metodo = st.tabs(
-    [t["tab_balance"], t["tab_programa"], t["tab_metodo"]]
+tab_balance, tab_diario, tab_programa, tab_metodo = st.tabs(
+    [t["tab_balance"], t["tab_diario"], t["tab_programa"], t["tab_metodo"]]
 )
 
 with tab_balance:
@@ -462,6 +549,52 @@ with tab_balance:
     horas = programa["horas_dia"].copy()
     horas.index = horas.index.strftime("%Y-%m")
     st.bar_chart(horas.rename(t["serie_horas"]), color=NARANJO)
+
+with tab_diario:
+    st.markdown(t["diario_intro"])
+    suelo = suelos.loc[suelo_nombre]
+    taw = agua_total_disponible(suelo["theta_cc"], suelo["theta_pmp"],
+                                raiz["zr_m"], raiz["fraccion_mojada"])
+    entrada = pd.DataFrame({
+        "et0_mm": clima["et0_mm"],
+        "lluvia_mm": clima["lluvia_mm"],
+        "kc": tabla[f"kc_{cultivo_es}"],
+        "etc_mm": tabla[f"etc_{cultivo_es}"],
+    })
+    sim = simular_temporada(entrada, taw, raiz["p"], umbral, sistema["eficiencia"], intensidad)
+    res = resumen_simulacion(sim)
+
+    d1, d2, d3, d4 = st.columns(4)
+    with d1.container(border=True):
+        st.metric(t["d_riegos"], res["riegos"])
+    with d2.container(border=True):
+        primer = res["primer_riego"]
+        st.metric(t["d_primer"],
+                  f"{primer.day} {t['meses_cortos'][primer.month - 1]}" if res["riegos"] else "—")
+    with d3.container(border=True):
+        st.metric(t["d_volumen"], f"{numero(res['volumen_m3_ha'], 0, t)} m³/ha",
+                  help=t["d_volumen_ayuda"].format(mensual=numero(volumen_total, 0, t)))
+    with d4.container(border=True):
+        intervalo = res["dias_entre_riegos_min"]
+        st.metric(t["d_intervalo"], f"{intervalo} {t['d_dias']}" if intervalo else "—")
+
+    st.markdown(f"**{t['d_grafico']}**")
+    st.caption(t["d_grafico_nota"])
+    agua = pd.DataFrame({
+        t["serie_agua"]: (sim["taw_mm"] - sim["agotamiento_mm"]).round(1),
+        t["serie_umbral"]: (sim["taw_mm"] - umbral * sim["raw_mm"]).round(1),
+    })
+    agua = agua[sim["activo"]]
+    st.line_chart(agua, color=["#8B5A2B", NARANJO])
+
+    st.markdown(f"**{t['d_tabla']}**")
+    calendario = sim[sim["riego_neto_mm"] > 0][list(t["d_columnas"])].rename(
+        columns=t["d_columnas"]).round(1)
+    calendario.index = [f"{f.day} {t['meses_cortos'][f.month - 1]} {f.year}"
+                        for f in calendario.index]
+    calendario.index.name = t["d_col_fecha"]
+    st.dataframe(calendario, width="stretch", height=300)
+    st.caption(t["d_nota"].format(fw=raiz["fraccion_mojada"]))
 
 with tab_programa:
     st.markdown(t["programa_intro"])

@@ -44,3 +44,7 @@ def nombre_temporada(anio):
 def temporada_de(fecha):
     """Año en que empieza la temporada (julio a junio) a la que pertenece una fecha."""
     return fecha.year if fecha.month >= 7 else fecha.year - 1
+
+# Balance hídrico diario (etapa 6): tipo de suelo por defecto (ver suelos_fao56.csv).
+# Es un supuesto: muchos suelos del valle de Curicó son francos, pero cada campo es distinto.
+SUELO_POR_DEFECTO = "Franco"

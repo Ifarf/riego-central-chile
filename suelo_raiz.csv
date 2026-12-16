@@ -1,0 +1,6 @@
+cultivo,zr_m,p,fraccion_mojada,umbral_raw,fuente_raiz,nota_fraccion_mojada
+Cerezo,1.0,0.50,0.40,0.5,"FAO-56 Tabla 22: Apples, Cherries, Pears (Zr 1,0-2,0 m; p 0,50). Se usa el mínimo por el riego por goteo","Supuesto: 40% de suelo mojado, típico de huertos con goteo"
+Manzano,1.0,0.50,0.40,0.5,"FAO-56 Tabla 22: Apples, Cherries, Pears (Zr 1,0-2,0 m; p 0,50). Se usa el mínimo por el riego por goteo","Supuesto: 40% de suelo mojado, típico de huertos con goteo"
+Nogal,1.7,0.50,0.35,0.5,"FAO-56 Tabla 22: Walnut orchard (Zr 1,7-2,4 m; p 0,50). Se usa el mínimo por el riego por goteo","Supuesto: 35% de suelo mojado, por el marco amplio"
+Arándano,0.6,0.50,0.50,0.5,"FAO-56 Tabla 22: Berries (bushes) (Zr 0,6-1,2 m; p 0,50). Se usa el mínimo: raíz superficial","Supuesto: 50% de suelo mojado (camellón con doble línea)"
+Maíz,1.0,0.55,0.70,0.5,"FAO-56 Tabla 22: Maize, field (grain) (Zr 1,0-1,7 m; p 0,55). Se usa el mínimo por el riego por goteo","Supuesto: 70% de suelo mojado (cinta en cada hilera)"
