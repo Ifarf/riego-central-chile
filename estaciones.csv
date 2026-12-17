@@ -1,0 +1,9 @@
+id,nombre,comuna,region,latitud,longitud,altitud_m,codigo_dmc
+rayentue,Rayentué,Rengo,O'Higgins,-34.321666,-70.833888,376,340147
+liceo_juan_buchanan,Liceo Juan Buchanan,Peumo,O'Higgins,-34.397221,-71.164722,185,340149
+el_tambo,El Tambo,San Vicente,O'Higgins,-34.47111,-70.986944,250,340113
+peor_es_nada,Peor es Nada,Chimbarongo,O'Higgins,-34.783054,-71.043333,46,340153
+los_niches,San Jorge Los Niches,Curicó,Maule,-35.0917,-71.1206,310,350094
+san_clemente,San Clemente,San Clemente,Maule,-35.53055,-71.47944,221,350064
+santa_amada,Santa Amada,Linares,Maule,-35.76083,-71.57417,150,350073
+miraflores,Miraflores,Longaví,Maule,-35.81805,-71.775,124,350096

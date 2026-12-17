@@ -18,6 +18,7 @@ python3 calcular_riego.py              # Stage 3: drip irrigation schedule
 python3 calcular_balance_historico.py  # Stage 4: 36 seasons and the megadrought
 python3 calcular_balance_diario.py     # Stage 6: daily soil water balance and irrigation calendar
 python3 planificar_semana.py           # Stage 7: irrigation plan for the next 7 days (needs internet)
+python3 comparar_estaciones.py         # Stage 8: the same orchard at eight INIA stations
 python3 -m streamlit run app.py        # Stage 5: interactive web app
 ```
 
@@ -251,9 +252,50 @@ The result is a plan for the week: which day to irrigate, how many hours, and wh
 - The correction factors come from three seasons at one station and are applied to a forecast model, not to the archive model they were calculated with.
 - The last-irrigation date assumes that each irrigation refilled the soil. Soil moisture sensors would give the real starting point.
 
+## Stage 8: Eight INIA stations in O'Higgins and Maule
+
+Stages 1 to 7 use one station. `comparar_estaciones.py` repeats the calculation at eight INIA stations of the irrigated central valley, four in O'Higgins and four in Maule, from north to south (coordinates and altitudes from the Dirección Meteorológica de Chile station records, in `estaciones.csv`):
+
+| Station | Comuna | Region | Lat | Lon | Altitude |
+|---|---|---|---|---|---|
+| Rayentué | Rengo | O'Higgins | -34.322 | -70.834 | 376 m |
+| Liceo Juan Buchanan | Peumo | O'Higgins | -34.397 | -71.165 | 185 m |
+| El Tambo | San Vicente | O'Higgins | -34.471 | -70.987 | 250 m |
+| Peor es Nada | Chimbarongo | O'Higgins | -34.783 | -71.043 | 46 m |
+| San Jorge Los Niches | Curicó | Maule | -35.092 | -71.121 | 310 m |
+| San Clemente | San Clemente | Maule | -35.531 | -71.479 | 221 m |
+| Santa Amada | Linares | Maule | -35.761 | -71.574 | 150 m |
+| Miraflores | Longaví | Maule | -35.818 | -71.775 | 124 m |
+
+**ET0 validation.** My FAO-56 ET0 matches the ET0 published by INIA at all eight stations: r = 0.998 to 1.000, mean absolute error 0.03 to 0.05 mm/day.
+
+**Cherry, season 2025-2026, loam soil:**
+
+| Station | ET0 | Rain | Mean wind | Irrigation, monthly method | Irrigation, daily soil balance |
+|---|---|---|---|---|---|
+| Rayentué | 1,053 mm | 140 mm | 0.68 m/s | 10,522 m³/ha | 10,593 m³/ha |
+| Liceo Juan Buchanan | 1,073 mm | 261 mm | 0.71 m/s | 9,608 m³/ha | 9,990 m³/ha |
+| El Tambo | 1,183 mm | 255 mm | 1.36 m/s | 10,619 m³/ha | 10,928 m³/ha |
+| Peor es Nada | 990 mm | 315 mm | 0.85 m/s | 8,654 m³/ha | 9,542 m³/ha |
+| San Jorge Los Niches | 876 mm | 540 mm | 0.35 m/s | 7,330 m³/ha | 8,472 m³/ha |
+| San Clemente | 1,010 mm | 379 mm | 0.71 m/s | 9,677 m³/ha | 10,094 m³/ha |
+| Santa Amada | 820 mm | 391 mm | 0.30 m/s | 6,775 m³/ha | 7,535 m³/ha |
+| Miraflores | 1,128 mm | 392 mm | 1.22 m/s | 10,463 m³/ha | 10,902 m³/ha |
+
+![Eight INIA stations](resultados/estaciones_comparacion.png)
+
+### What this shows
+
+- **O'Higgins is drier.** In 2025-2026 the four O'Higgins stations received 140 to 315 mm of rain, against 379 to 540 mm in Maule. All four need between 9,500 and 11,000 m³/ha for the same cherry orchard.
+- **Within a region, wind and site matter more than latitude.** Santa Amada and Miraflores are about 20 km apart, yet the same orchard needs about 45% more water at Miraflores. Miraflores and El Tambo record the most wind (1.2–1.4 m/s) and the highest ET0. Stations with very little wind, like Santa Amada and Los Niches, are probably sheltered, so their ET0 can be lower than in an open orchard nearby.
+- **The ranking is stable.** Santa Amada and Los Niches need the least water in all three seasons, and El Tambo and Miraflores the most.
+- **Use the closest station, and check where it sits.** A difference of more than 3,000 m³/ha is too large to ignore when sizing a well, a pond or a water-rights purchase. The app lets the user pick the station.
+
+In the app, the *Next 7 days* plan uses the selected station's coordinates. The ET0 correction factor is calculated for each station: from the saved Open-Meteo series for Los Niches, and by downloading the model at the station's coordinates for the other seven.
+
 ## Data source
 
-Weather data: **Red Agrometeorológica de INIA** ([agrometeorologia.cl](https://agrometeorologia.cl)), a collaboration between INIA and the institutions that hold agreements with INIA. Model data: [Open-Meteo](https://open-meteo.com/).
+Weather data: **Red Agrometeorológica de INIA** ([agrometeorologia.cl](https://agrometeorologia.cl)), stations Rayentué, Liceo Juan Buchanan, El Tambo, Peor es Nada, San Jorge Los Niches, San Clemente, Santa Amada and Miraflores, a collaboration between INIA and the institutions that hold agreements with INIA. Model data: [Open-Meteo](https://open-meteo.com/).
 
 ![Red Agrometeorológica INIA](https://agrometeorologia.cl/assets/img/agrometeorologia-logo.png)
 
@@ -267,6 +309,7 @@ Weather data: **Red Agrometeorológica de INIA** ([agrometeorologia.cl](https://
 - [x] Stage 5: interactive app with Streamlit
 - [x] Stage 6: daily soil water balance and irrigation calendar
 - [x] Stage 7: 7-day irrigation plan with a weather forecast
+- [x] Stage 8: eight INIA stations in O'Higgins and Maule
 
 ## Reference
 

@@ -27,8 +27,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from config import (ALTITUD_ESTACION_M, CARPETA_DATOS_INIA, CARPETA_RESULTADOS,
-                    ESTACION, LATITUD_ESTACION, TEMPORADAS_INIA, nombre_temporada,
-                    temporada_de)
+                    ESTACION, ESTACION_PRINCIPAL, LATITUD_ESTACION, TEMPORADAS_INIA,
+                    nombre_temporada, temporada_de)
 from et0_fao56 import et0_penman_monteith
 
 ARCHIVO_OPEN_METEO = CARPETA_RESULTADOS / "et0_diaria.csv"
@@ -63,11 +63,16 @@ def leer_todos(prefijo, nombres_columnas):
     return unida[~unida.index.duplicated(keep="last")]   # por si dos archivos se traslapan
 
 
-def cargar_datos():
-    """Une clima, lluvia y ET0 de INIA en una sola tabla diaria."""
-    clima = leer_todos("inia_clima_", ["tmin", "tmax", "hr_min", "hr_max", "rs", "viento_kmh"])
-    lluvia = leer_todos("inia_lluvia_", ["lluvia_mm"])
-    et0_inia = leer_todos("inia_et0_", ["et0_inia"])
+def cargar_datos(estacion=ESTACION_PRINCIPAL):
+    """
+    Une clima, lluvia y ET0 de INIA de una estación en una sola tabla diaria.
+    `estacion` es el id de estaciones.csv (por ejemplo "los_niches"); los archivos
+    se llaman inia_clima_<id>_..., inia_lluvia_<id>_... e inia_et0_<id>_...
+    """
+    clima = leer_todos(f"inia_clima_{estacion}_",
+                       ["tmin", "tmax", "hr_min", "hr_max", "rs", "viento_kmh"])
+    lluvia = leer_todos(f"inia_lluvia_{estacion}_", ["lluvia_mm"])
+    et0_inia = leer_todos(f"inia_et0_{estacion}_", ["et0_inia"])
 
     diario = clima.join(lluvia).join(et0_inia)
     diario["viento_2m"] = diario["viento_kmh"] / 3.6   # km/h a m/s
@@ -77,8 +82,11 @@ def cargar_datos():
     return diario[diario["temporada"].isin(TEMPORADAS_INIA)]
 
 
-def calcular_et0(diario):
-    """Aplica FAO-56 a cada día. El viento ya está medido a 2 m."""
+def calcular_et0(diario, latitud=LATITUD_ESTACION, altitud_m=ALTITUD_ESTACION_M):
+    """
+    Aplica FAO-56 a cada día. El viento ya está medido a 2 m (altura estándar de
+    las estaciones INIA). Por defecto usa la latitud y altitud de Los Niches.
+    """
     valores = []
     for fecha, fila in diario.iterrows():
         et0 = et0_penman_monteith(
@@ -88,8 +96,8 @@ def calcular_et0(diario):
             hr_min=fila["hr_min"],
             viento_2m=fila["viento_2m"],
             rs=fila["rs"],
-            latitud=LATITUD_ESTACION,
-            altitud_m=ALTITUD_ESTACION_M,
+            latitud=latitud,
+            altitud_m=altitud_m,
             dia_del_anio=fecha.day_of_year,
         )
         valores.append(round(et0, 2))

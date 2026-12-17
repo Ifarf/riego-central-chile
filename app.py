@@ -21,12 +21,13 @@ import streamlit as st
 from calcular_et0_inia import calcular_et0
 from calcular_et0_inia import cargar_datos as cargar_datos_inia
 from calcular_riego import intensidad_aplicacion, programa_mensual
-from config import (ARCHIVO_HISTORICO, PRIMERA_TEMPORADA_HISTORICA, SUELO_POR_DEFECTO,
-                    LATITUD_ESTACION, LONGITUD_ESTACION, TEMPORADA_PRINCIPAL, temporada_de,
+from config import (ARCHIVO_HISTORICO, ESTACION_PRINCIPAL, PRIMERA_TEMPORADA_HISTORICA,
+                    SUELO_POR_DEFECTO, TEMPORADA_PRINCIPAL, cargar_estaciones, temporada_de,
                     TEMPORADAS_INIA, ULTIMA_TEMPORADA_HISTORICA, nombre_temporada)
 from balance_suelo import agua_total_disponible, resumen_simulacion, simular_temporada
 from kc_fao56 import curva_kc
-from pronostico import (corregir_et0, descargar_pronostico, factores_correccion_et0,
+from pronostico import (corregir_et0, descargar_et0_modelo, descargar_pronostico,
+                        factores_correccion_et0,
                         plan_semanal, proximo_riego)
 
 # Colores de los gráficos (los mismos de .streamlit/config.toml)
@@ -46,18 +47,20 @@ TEXTOS = {
         "titulo_pagina": "Irrigation Planner · Central Chile",
         "titulo": "💧 Drip irrigation planner for central Chile",
         "intro": (
-            "How much water does an orchard in Curicó need, and how long should the drip "
-            "system run each day? I built this tool as an agronomist to answer those two "
-            "questions with the FAO-56 method and real data from an INIA weather station. "
-            "Pick a crop and a season on the left, or change the drip system to see how "
-            "the schedule responds."
+            "How much water does an orchard in central Chile need, and how long should "
+            "the drip system run each day? I built this tool as an agronomist to answer those "
+            "two questions with the FAO-56 method and real data from INIA weather stations. "
+            "Pick the station closest to your field, a crop and a season on the left, or "
+            "change the drip system to see how the schedule responds."
         ),
         "autora": "By Ignacia Farias Farias · Agronomist, Universidad Católica del Maule",
         "codigo": "Code on GitHub",
         "tu_campo": "🌱 Your field",
         "cultivo": "Crop",
         "datos_clima": "Weather data",
-        "fuente_inia": "Weather station (INIA, San Jorge Los Niches)",
+        "estacion": "INIA weather station",
+        "estacion_ayuda": "Pick the station closest to your field. Stations are listed from north to south.",
+        "fuente_inia": "Weather station (INIA, {estacion})",
         "fuente_modelo": f"Climate model (Open-Meteo, {PERIODO_MODELO})",
         "temporada": "Season (July to June)",
         "temporada_desde": "Season starting in July of",
@@ -96,7 +99,7 @@ TEXTOS = {
         "tab_diario": "💧 Daily schedule",
         "tab_semana": "🔮 Next 7 days",
         "semana_intro": (
-            "A plan for this week, for a field like yours near the INIA Los Niches station. "
+            "A plan for this week, for a field like yours near the INIA {estacion} station. "
             "Tell the app when you last irrigated; from there it follows the soil with the "
             "weather of the past days and the 7-day forecast, and tells you which day to irrigate."
         ),
@@ -119,7 +122,7 @@ TEXTOS = {
         "accion_esperar": "🌧️ Wait for the rain",
         "accion_nada": "—",
         "s_nota": (
-            "Weather: Open-Meteo forecast at the INIA Los Niches station. The model ET0 is multiplied by a "
+            "Weather: Open-Meteo forecast at the INIA {estacion} station. The model ET0 is multiplied by a "
             "monthly factor (station / model) from the seasons with data from both. If rain is likely "
             "tomorrow (60% or more), it would refill at least half of the water used, and the soil can wait "
             "one more day without stress, the irrigation is postponed so the soil can store that rain. A long irrigation can be split into daily pulses until "
@@ -209,8 +212,9 @@ month to the next. Kc values and drip systems are typical values for central Chi
 data from a specific farm. The climate model gives more ET0 than the station, mainly
 because the station records very little wind.
 
-**Data:** INIA agrometeorological network (San Jorge Los Niches station, Curicó) and
-Open-Meteo. Full details and code on [GitHub]({url}).
+**Data:** INIA agrometeorological network (eight stations: Rayentué, Liceo Juan Buchanan,
+El Tambo and Peor es Nada in O'Higgins; San Jorge Los Niches, San Clemente, Santa Amada and
+Miraflores in Maule) and Open-Meteo. Full details and code on [GitHub]({url}).
 """,
         "pie": "Weather data: Red Agrometeorológica de INIA and Open-Meteo · Method: FAO-56",
         "cultivos": {
@@ -235,18 +239,20 @@ Open-Meteo. Full details and code on [GitHub]({url}).
         "titulo_pagina": "Planificador de riego · Chile central",
         "titulo": "💧 Planificador de riego por goteo para la zona central de Chile",
         "intro": (
-            "¿Cuánta agua necesita un huerto en Curicó y cuántas horas al día tiene que "
-            "funcionar el goteo? Hice esta herramienta como ingeniera agrónoma para responder "
-            "esas dos preguntas con el método FAO-56 y datos reales de una estación "
-            "meteorológica de INIA. Elige un cultivo y una temporada a la izquierda, o cambia "
-            "el sistema de goteo para ver cómo cambia el programa de riego."
+            "¿Cuánta agua necesita un huerto en la zona central de Chile y cuántas horas al día tiene "
+            "que funcionar el goteo? Hice esta herramienta como ingeniera agrónoma para responder "
+            "esas dos preguntas con el método FAO-56 y datos reales de estaciones meteorológicas "
+            "de INIA. Elige la estación más cercana a tu campo, un cultivo y una temporada a la "
+            "izquierda, o cambia el sistema de goteo para ver cómo cambia el programa de riego."
         ),
         "autora": "Por Ignacia Farias Farias · Ingeniera Agrónoma, Universidad Católica del Maule",
         "codigo": "Código en GitHub",
         "tu_campo": "🌱 Tu campo",
         "cultivo": "Cultivo",
         "datos_clima": "Datos de clima",
-        "fuente_inia": "Estación meteorológica (INIA, San Jorge Los Niches)",
+        "estacion": "Estación INIA",
+        "estacion_ayuda": "Elige la estación más cercana a tu campo. Están ordenadas de norte a sur.",
+        "fuente_inia": "Estación meteorológica (INIA, {estacion})",
         "fuente_modelo": f"Modelo climático (Open-Meteo, {PERIODO_MODELO})",
         "temporada": "Temporada (julio a junio)",
         "temporada_desde": "Temporada que empieza en julio de",
@@ -285,7 +291,7 @@ Open-Meteo. Full details and code on [GitHub]({url}).
         "tab_diario": "💧 Calendario diario",
         "tab_semana": "🔮 Próximos 7 días",
         "semana_intro": (
-            "Un plan para esta semana, para un campo como el tuyo cerca de la estación INIA Los Niches. "
+            "Un plan para esta semana, para un campo como el tuyo cerca de la estación INIA {estacion}. "
             "Dile a la app cuándo regaste por última vez; desde ahí sigue el suelo con el clima de los "
             "días pasados y el pronóstico de 7 días, y te dice qué día regar."
         ),
@@ -308,7 +314,7 @@ Open-Meteo. Full details and code on [GitHub]({url}).
         "accion_esperar": "🌧️ Esperar la lluvia",
         "accion_nada": "—",
         "s_nota": (
-            "Clima: pronóstico de Open-Meteo en la estación INIA Los Niches. La ET0 del modelo se multiplica "
+            "Clima: pronóstico de Open-Meteo en la estación INIA {estacion}. La ET0 del modelo se multiplica "
             "por un factor mensual (estación / modelo) calculado con las temporadas que tienen datos de los dos. "
             "Si mañana es probable que llueva (60% o más), esa lluvia repone al menos la mitad del agua usada y "
             "el suelo aguanta un día más sin estrés, el riego se posterga para que el suelo guarde esa lluvia. Un riego largo se puede repartir en pulsos diarios "
@@ -398,7 +404,9 @@ Los Kc y los sistemas de goteo son valores típicos de la zona central, no datos
 específico. El modelo climático da más ET0 que la estación, principalmente porque la estación
 registra muy poco viento.
 
-**Datos:** Red Agrometeorológica de INIA (estación San Jorge Los Niches, Curicó) y Open-Meteo.
+**Datos:** Red Agrometeorológica de INIA (ocho estaciones: Rayentué, Liceo Juan Buchanan,
+El Tambo y Peor es Nada en O'Higgins; San Jorge Los Niches, San Clemente, Santa Amada y
+Miraflores en el Maule) y Open-Meteo.
 Todos los detalles y el código en [GitHub]({url}).
 """,
         "pie": "Datos de clima: Red Agrometeorológica de INIA y Open-Meteo · Método: FAO-56",
@@ -441,6 +449,11 @@ def mes_corto(fecha, t):
 # Carga de datos (se guarda en caché para que la app sea rápida)
 # ---------------------------------------------------------------
 @st.cache_data
+def cargar_tabla_estaciones():
+    return cargar_estaciones()
+
+
+@st.cache_data
 def cargar_configuracion():
     cultivos = pd.read_csv("kc_cultivos.csv").set_index("cultivo", drop=False)
     sistemas = pd.read_csv("riego_goteo.csv").set_index("cultivo", drop=False)
@@ -450,12 +463,14 @@ def cargar_configuracion():
 
 
 @st.cache_data
-def cargar_clima_inia():
+def cargar_clima_inia(id_estacion):
     """
     Calcula la ET0 FAO-56 directamente desde los CSV de INIA en datos_inia/
     (mismas funciones de la etapa 1b), así la app no depende de la carpeta resultados.
     """
-    datos = calcular_et0(cargar_datos_inia())
+    estacion = cargar_tabla_estaciones().loc[id_estacion]
+    datos = calcular_et0(cargar_datos_inia(id_estacion), latitud=estacion["latitud"],
+                         altitud_m=estacion["altitud_m"])
     return datos.rename(columns={"et0_calculada": "et0_mm"})[["et0_mm", "lluvia_mm"]]
 
 
@@ -465,18 +480,36 @@ def cargar_clima_historico():
 
 
 @st.cache_data(ttl=3 * 60 * 60, show_spinner=False)
-def cargar_pronostico():
+def cargar_pronostico(latitud, longitud):
     """Clima de los últimos 30 días y pronóstico de 7 días (se actualiza cada 3 horas)."""
-    return descargar_pronostico(LATITUD_ESTACION, LONGITUD_ESTACION)
+    return descargar_pronostico(latitud, longitud)
 
 
-@st.cache_data
-def cargar_factores_et0():
-    """Factor mensual ET0 estación INIA / modelo Open-Meteo (1 si no hay datos del modelo)."""
-    if not ARCHIVO_HISTORICO.exists():
+@st.cache_data(show_spinner=False, persist="disk")
+def calcular_factores_et0(id_estacion):
+    """
+    Factor mensual ET0 estación INIA / modelo Open-Meteo. Para Los Niches usa la serie
+    histórica guardada (etapa 4); para las otras estaciones descarga el modelo en sus
+    coordenadas para el mismo período de los datos INIA.
+    """
+    clima_estacion = cargar_clima_inia(id_estacion)
+    if id_estacion == ESTACION_PRINCIPAL and ARCHIVO_HISTORICO.exists():
+        modelo = cargar_clima_historico()["et0_mm"]
+    else:
+        estacion = cargar_tabla_estaciones().loc[id_estacion]
+        modelo = descargar_et0_modelo(
+            estacion["latitud"], estacion["longitud"],
+            clima_estacion.index.min().strftime("%Y-%m-%d"),
+            clima_estacion.index.max().strftime("%Y-%m-%d"))
+    return factores_correccion_et0(clima_estacion["et0_mm"], modelo)
+
+
+def cargar_factores_et0(id_estacion):
+    """Igual que calcular_factores_et0, pero sin conexión devuelve factor 1 (sin guardarlo)."""
+    try:
+        return calcular_factores_et0(id_estacion)
+    except Exception:
         return pd.Series(dtype=float)
-    return factores_correccion_et0(cargar_clima_inia()["et0_mm"],
-                                   cargar_clima_historico()["et0_mm"])
 
 
 def datos_de_temporada(datos, anio):
@@ -511,20 +544,30 @@ st.caption(f"{t['autora']} · [{t['codigo']}]({URL_GITHUB})")
 # --- Barra lateral: opciones del usuario ---
 with st.sidebar:
     st.header(t["tu_campo"])
+    estaciones = cargar_tabla_estaciones()
+    id_estacion = st.selectbox(
+        t["estacion"], list(estaciones.index),
+        index=list(estaciones.index).index(ESTACION_PRINCIPAL),
+        format_func=lambda e: (f"{estaciones.loc[e, 'nombre']} ({estaciones.loc[e, 'comuna']}, "
+                               f"{estaciones.loc[e, 'region']})"),
+        help=t["estacion_ayuda"],
+    )
+    estacion_sel = estaciones.loc[id_estacion]
     cultivo_es = st.selectbox(
         t["cultivo"], list(cultivos.index), format_func=lambda c: t["cultivos"].get(c, c)
     )
 
     fuentes = ["inia"]
-    if ARCHIVO_HISTORICO.exists():
-        fuentes.append("modelo")
+    if ARCHIVO_HISTORICO.exists() and id_estacion == ESTACION_PRINCIPAL:
+        fuentes.append("modelo")   # la serie histórica (etapa 4) es de Los Niches
     fuente = st.radio(t["datos_clima"], fuentes,
-                      format_func=lambda f: t["fuente_inia"] if f == "inia" else t["fuente_modelo"])
+                      format_func=lambda f: (t["fuente_inia"].format(estacion=estacion_sel["nombre"])
+                                             if f == "inia" else t["fuente_modelo"]))
 
     if fuente == "inia":
         temporadas = sorted(TEMPORADAS_INIA, reverse=True)
         anio = st.selectbox(t["temporada"], temporadas, format_func=nombre_temporada)
-        clima = datos_de_temporada(cargar_clima_inia(), anio)
+        clima = datos_de_temporada(cargar_clima_inia(id_estacion), anio)
     else:
         anio = st.slider(t["temporada_desde"], PRIMERA_TEMPORADA_HISTORICA,
                          ULTIMA_TEMPORADA_HISTORICA, TEMPORADA_PRINCIPAL)
@@ -679,18 +722,18 @@ with tab_diario:
 
 def mostrar_semana():
     """Pestaña con el plan de riego de los próximos 7 días (etapa 7)."""
-    st.markdown(t["semana_intro"])
+    st.markdown(t["semana_intro"].format(estacion=estacion_sel["nombre"]))
     hoy = pd.Timestamp.now(tz="America/Santiago").normalize().tz_localize(None)
     ultimo = st.date_input(t["ultimo_riego"], value=(hoy - pd.Timedelta(days=3)).date(),
                            min_value=(hoy - pd.Timedelta(days=30)).date(),
                            max_value=hoy.date(), format="DD/MM/YYYY")
     try:
-        pronostico = cargar_pronostico()
+        pronostico = cargar_pronostico(estacion_sel["latitud"], estacion_sel["longitud"])
     except Exception:
         st.warning(t["sin_pronostico"])
         return
 
-    factores = cargar_factores_et0()
+    factores = cargar_factores_et0(id_estacion)
     clima_semana = corregir_et0(pronostico, factores)
     kc = curva_kc(clima_semana.index, cultivo, temporada_de(hoy))
     suelo = suelos.loc[suelo_nombre]
@@ -740,7 +783,7 @@ def mostrar_semana():
         col["horas"]: [numero(h, 1, t) if h > 0 else "" for h in semana["horas_riego"]],
     })
     st.dataframe(tabla_semana, hide_index=True, width="stretch")
-    st.caption(t["s_nota"])
+    st.caption(t["s_nota"].format(estacion=estacion_sel["nombre"]))
 
 
 with tab_semana:

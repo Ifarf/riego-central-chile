@@ -14,6 +14,12 @@ Una temporada agrícola va de julio a junio y se identifica por el año en que e
 
 from pathlib import Path
 
+# Estaciones INIA del proyecto: ver estaciones.csv (coordenadas de las fichas de la
+# Dirección Meteorológica de Chile). Los archivos de cada estación están en datos_inia/
+# con nombres inia_clima_<id>_..., inia_lluvia_<id>_... e inia_et0_<id>_...
+ARCHIVO_ESTACIONES = Path("estaciones.csv")
+ESTACION_PRINCIPAL = "los_niches"   # estación de referencia de las etapas 1 a 7
+
 # Estación INIA San Jorge Los Niches, Curicó (ficha de la Dirección Meteorológica de Chile)
 ESTACION = "San Jorge Los Niches (INIA)"
 LATITUD_ESTACION = -35.0917
@@ -48,3 +54,9 @@ def temporada_de(fecha):
 # Balance hídrico diario (etapa 6): tipo de suelo por defecto (ver suelos_fao56.csv).
 # Es un supuesto: muchos suelos del valle de Curicó son francos, pero cada campo es distinto.
 SUELO_POR_DEFECTO = "Franco"
+
+
+def cargar_estaciones():
+    """Tabla de estaciones (estaciones.csv), con el id como índice."""
+    import pandas as pd
+    return pd.read_csv(ARCHIVO_ESTACIONES).set_index("id")

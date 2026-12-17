@@ -54,6 +54,29 @@ def descargar_pronostico(latitud, longitud, dias_pasados=DIAS_HISTORIA,
     return diario
 
 
+URL_ARCHIVO = "https://archive-api.open-meteo.com/v1/archive"
+
+
+def descargar_et0_modelo(latitud, longitud, inicio, fin):
+    """
+    ET0 diaria del modelo de Open-Meteo (archivo histórico) en unas coordenadas,
+    para calcular el factor de corrección de estaciones sin serie histórica guardada.
+    """
+    parametros = {
+        "latitude": latitud,
+        "longitude": longitud,
+        "start_date": inicio,
+        "end_date": fin,
+        "daily": "et0_fao_evapotranspiration",
+        "timezone": "America/Santiago",
+    }
+    respuesta = requests.get(URL_ARCHIVO, params=parametros, timeout=60)
+    respuesta.raise_for_status()
+    diario = respuesta.json()["daily"]
+    return pd.Series(diario["et0_fao_evapotranspiration"],
+                     index=pd.to_datetime(diario["time"]), name="et0_mm")
+
+
 def factores_correccion_et0(et0_estacion, et0_modelo):
     """
     Factor de cada mes (1 a 12) = suma de ET0 de la estación / suma de ET0 del modelo,
