@@ -17,6 +17,7 @@ python3 calcular_etc.py                # Stage 2: crop ETc
 python3 calcular_riego.py              # Stage 3: drip irrigation schedule
 python3 calcular_balance_historico.py  # Stage 4: 36 seasons and the megadrought
 python3 calcular_balance_diario.py     # Stage 6: daily soil water balance and irrigation calendar
+python3 planificar_semana.py           # Stage 7: irrigation plan for the next 7 days (needs internet)
 python3 -m streamlit run app.py        # Stage 5: interactive web app
 ```
 
@@ -186,7 +187,7 @@ Driest season: 1998-1999 (420 mm). Wettest season: 2023-2024 (1,607 mm).
 - the start date of the season (budbreak or sowing);
 - the drip system: row and plant spacing, emitters per plant, emitter flow and efficiency.
 
-The app shows the Kc curve, the monthly water balance (ETc, effective rain and gross irrigation), the irrigation hours per day and the full monthly schedule. The *Daily schedule* tab adds the Stage 6 soil water balance: the user picks the soil type and the irrigation threshold and gets the calendar of irrigations. It uses the same functions as the command-line scripts.
+The app shows the Kc curve, the monthly water balance (ETc, effective rain and gross irrigation), the irrigation hours per day and the full monthly schedule. The *Daily schedule* tab adds the Stage 6 soil water balance: the user picks the soil type and the irrigation threshold and gets the calendar of irrigations. The *Next 7 days* tab adds the Stage 7 plan with the weather forecast. It uses the same functions as the command-line scripts.
 
 ## Stage 6: Daily soil water balance and irrigation calendar
 
@@ -231,6 +232,25 @@ No season ends with days of water stress under this rule.
 - No runoff, capillary rise or water table.
 - The irrigation rule (refill at 50% of RAW) is one choice among many. The app lets the user change it.
 
+## Stage 7: Irrigation plan for the next 7 days
+
+Stages 1 to 6 look at past seasons. Stage 7 answers the question a farmer asks every morning: *do I irrigate today, and if not, when?*
+
+`pronostico.py` and `planificar_semana.py`:
+
+1. Download the last 30 days and the 7-day forecast of daily ET0 and rainfall from the [Open-Meteo forecast API](https://open-meteo.com/en/docs) at the INIA Los Niches station coordinates.
+2. **Correct the model ET0 with the station.** Stage 1b showed that the model gives more ET0 than the INIA station. The forecast ET0 is multiplied by a factor for each month: station ET0 / model ET0, calculated from the seasons with data from both (Stages 1b and 4). Rainfall is not corrected, because model and station agreed in Stage 1b.
+3. **Start from the last irrigation.** The user enters the date of the last irrigation, when the soil was refilled to field capacity. From there, the Stage 6 soil water balance runs with the weather of the past days and then with the forecast.
+4. **Apply the Stage 6 rule, with one addition:** if rain is likely tomorrow (60% or more), would refill at least half of the water used, and the soil can wait one more day without going past the readily available water, the irrigation is postponed, so the soil has room to store that rain instead of losing it below the roots.
+
+The result is a plan for the week: which day to irrigate, how many hours, and which days to wait. In the app it is the *Next 7 days* tab; the command-line script prints the plan for the five crops and saves it to `resultados/pronostico_plan_7_dias.csv`.
+
+### Limitations
+
+- The plan is only as good as the forecast, and forecasts beyond 3-4 days are uncertain. It should be checked every day.
+- The correction factors come from three seasons at one station and are applied to a forecast model, not to the archive model they were calculated with.
+- The last-irrigation date assumes that each irrigation refilled the soil. Soil moisture sensors would give the real starting point.
+
 ## Data source
 
 Weather data: **Red Agrometeorológica de INIA** ([agrometeorologia.cl](https://agrometeorologia.cl)), a collaboration between INIA and the institutions that hold agreements with INIA. Model data: [Open-Meteo](https://open-meteo.com/).
@@ -246,7 +266,7 @@ Weather data: **Red Agrometeorológica de INIA** ([agrometeorologia.cl](https://
 - [x] Stage 4: multi-year water balance during the central Chile megadrought
 - [x] Stage 5: interactive app with Streamlit
 - [x] Stage 6: daily soil water balance and irrigation calendar
-- [ ] Stage 7: 7-day irrigation plan with a weather forecast
+- [x] Stage 7: 7-day irrigation plan with a weather forecast
 
 ## Reference
 

@@ -22,10 +22,12 @@ from calcular_et0_inia import calcular_et0
 from calcular_et0_inia import cargar_datos as cargar_datos_inia
 from calcular_riego import intensidad_aplicacion, programa_mensual
 from config import (ARCHIVO_HISTORICO, PRIMERA_TEMPORADA_HISTORICA, SUELO_POR_DEFECTO,
-                    TEMPORADA_PRINCIPAL,
+                    LATITUD_ESTACION, LONGITUD_ESTACION, TEMPORADA_PRINCIPAL, temporada_de,
                     TEMPORADAS_INIA, ULTIMA_TEMPORADA_HISTORICA, nombre_temporada)
 from balance_suelo import agua_total_disponible, resumen_simulacion, simular_temporada
 from kc_fao56 import curva_kc
+from pronostico import (corregir_et0, descargar_pronostico, factores_correccion_et0,
+                        plan_semanal, proximo_riego)
 
 # Colores de los gráficos (los mismos de .streamlit/config.toml)
 VERDE = "#3A6B35"
@@ -92,6 +94,38 @@ TEXTOS = {
         "tab_programa": "🗓️ Monthly schedule",
         "tab_metodo": "📖 How it works",
         "tab_diario": "💧 Daily schedule",
+        "tab_semana": "🔮 Next 7 days",
+        "semana_intro": (
+            "A plan for this week, for a field like yours near the INIA Los Niches station. "
+            "Tell the app when you last irrigated; from there it follows the soil with the "
+            "weather of the past days and the 7-day forecast, and tells you which day to irrigate."
+        ),
+        "ultimo_riego": "Last irrigation (the soil was refilled that day)",
+        "sin_pronostico": "The weather forecast could not be loaded right now. Please try again in a few minutes.",
+        "s_proximo": "Next irrigation",
+        "s_hoy": "Today",
+        "s_ninguno": "Not this week",
+        "s_horas": "Irrigation time",
+        "s_lluvia": "Rain forecast (7 days)",
+        "s_et0": "Reference ET0 (7 days)",
+        "s_et0_ayuda": "Forecast ET0 corrected with the INIA station (factor {factor} for this month).",
+        "s_grafico": "Water available to the roots (mm)",
+        "s_grafico_nota": "From your last irrigation to the end of the forecast. Irrigate when the brown line drops to the orange line.",
+        "s_tabla": "Plan for the week",
+        "s_col": {"dia": "Day", "tmax": "Max temp (°C)", "lluvia": "Rain (mm)",
+                  "prob": "Rain chance (%)", "etc": "Crop use (mm)", "accion": "What to do",
+                  "horas": "Hours"},
+        "accion_regar": "💧 Irrigate",
+        "accion_esperar": "🌧️ Wait for the rain",
+        "accion_nada": "—",
+        "s_nota": (
+            "Weather: Open-Meteo forecast at the INIA Los Niches station. The model ET0 is multiplied by a "
+            "monthly factor (station / model) from the seasons with data from both. If rain is likely "
+            "tomorrow (60% or more), it would refill at least half of the water used, and the soil can wait "
+            "one more day without stress, the irrigation is postponed so the soil can store that rain. A long irrigation can be split into daily pulses until "
+            "the next one. Forecasts change: check again every day."
+        ),
+        "dias_semana": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
         "suelo_titulo": "🟫 Soil",
         "suelo": "Soil type",
         "umbral": "Irrigate when this share of easily available water is used",
@@ -249,6 +283,38 @@ Open-Meteo. Full details and code on [GitHub]({url}).
         "tab_programa": "🗓️ Programa mensual",
         "tab_metodo": "📖 Cómo funciona",
         "tab_diario": "💧 Calendario diario",
+        "tab_semana": "🔮 Próximos 7 días",
+        "semana_intro": (
+            "Un plan para esta semana, para un campo como el tuyo cerca de la estación INIA Los Niches. "
+            "Dile a la app cuándo regaste por última vez; desde ahí sigue el suelo con el clima de los "
+            "días pasados y el pronóstico de 7 días, y te dice qué día regar."
+        ),
+        "ultimo_riego": "Último riego (ese día el suelo quedó lleno)",
+        "sin_pronostico": "No se pudo cargar el pronóstico del tiempo en este momento. Intenta de nuevo en unos minutos.",
+        "s_proximo": "Próximo riego",
+        "s_hoy": "Hoy",
+        "s_ninguno": "Esta semana no",
+        "s_horas": "Tiempo de riego",
+        "s_lluvia": "Lluvia pronosticada (7 días)",
+        "s_et0": "ET0 de referencia (7 días)",
+        "s_et0_ayuda": "ET0 del pronóstico corregida con la estación INIA (factor {factor} para este mes).",
+        "s_grafico": "Agua disponible para la raíz (mm)",
+        "s_grafico_nota": "Desde tu último riego hasta el final del pronóstico. Toca regar cuando la línea café baja hasta la naranja.",
+        "s_tabla": "Plan de la semana",
+        "s_col": {"dia": "Día", "tmax": "T° máx (°C)", "lluvia": "Lluvia (mm)",
+                  "prob": "Prob. lluvia (%)", "etc": "Consumo (mm)", "accion": "Qué hacer",
+                  "horas": "Horas"},
+        "accion_regar": "💧 Regar",
+        "accion_esperar": "🌧️ Esperar la lluvia",
+        "accion_nada": "—",
+        "s_nota": (
+            "Clima: pronóstico de Open-Meteo en la estación INIA Los Niches. La ET0 del modelo se multiplica "
+            "por un factor mensual (estación / modelo) calculado con las temporadas que tienen datos de los dos. "
+            "Si mañana es probable que llueva (60% o más), esa lluvia repone al menos la mitad del agua usada y "
+            "el suelo aguanta un día más sin estrés, el riego se posterga para que el suelo guarde esa lluvia. Un riego largo se puede repartir en pulsos diarios "
+            "hasta el siguiente. El pronóstico cambia: revísalo cada día."
+        ),
+        "dias_semana": ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"],
         "suelo_titulo": "🟫 Suelo",
         "suelo": "Tipo de suelo",
         "umbral": "Regar cuando se haya usado esta parte del agua fácilmente disponible",
@@ -398,6 +464,21 @@ def cargar_clima_historico():
     return pd.read_csv(ARCHIVO_HISTORICO, parse_dates=["fecha"]).set_index("fecha")
 
 
+@st.cache_data(ttl=3 * 60 * 60, show_spinner=False)
+def cargar_pronostico():
+    """Clima de los últimos 30 días y pronóstico de 7 días (se actualiza cada 3 horas)."""
+    return descargar_pronostico(LATITUD_ESTACION, LONGITUD_ESTACION)
+
+
+@st.cache_data
+def cargar_factores_et0():
+    """Factor mensual ET0 estación INIA / modelo Open-Meteo (1 si no hay datos del modelo)."""
+    if not ARCHIVO_HISTORICO.exists():
+        return pd.Series(dtype=float)
+    return factores_correccion_et0(cargar_clima_inia()["et0_mm"],
+                                   cargar_clima_historico()["et0_mm"])
+
+
 def datos_de_temporada(datos, anio):
     """Recorta los datos a una temporada de julio a junio."""
     return datos.loc[f"{anio}-07-01":f"{anio + 1}-06-30"]
@@ -524,8 +605,8 @@ with c4.container(border=True):
               help=t["m_horas_ayuda"].format(intensidad=numero(intensidad, 2, t)))
 
 # --- Pestañas ---
-tab_balance, tab_diario, tab_programa, tab_metodo = st.tabs(
-    [t["tab_balance"], t["tab_diario"], t["tab_programa"], t["tab_metodo"]]
+tab_balance, tab_diario, tab_semana, tab_programa, tab_metodo = st.tabs(
+    [t["tab_balance"], t["tab_diario"], t["tab_semana"], t["tab_programa"], t["tab_metodo"]]
 )
 
 with tab_balance:
@@ -595,6 +676,75 @@ with tab_diario:
     calendario.index.name = t["d_col_fecha"]
     st.dataframe(calendario, width="stretch", height=300)
     st.caption(t["d_nota"].format(fw=raiz["fraccion_mojada"]))
+
+def mostrar_semana():
+    """Pestaña con el plan de riego de los próximos 7 días (etapa 7)."""
+    st.markdown(t["semana_intro"])
+    hoy = pd.Timestamp.now(tz="America/Santiago").normalize().tz_localize(None)
+    ultimo = st.date_input(t["ultimo_riego"], value=(hoy - pd.Timedelta(days=3)).date(),
+                           min_value=(hoy - pd.Timedelta(days=30)).date(),
+                           max_value=hoy.date(), format="DD/MM/YYYY")
+    try:
+        pronostico = cargar_pronostico()
+    except Exception:
+        st.warning(t["sin_pronostico"])
+        return
+
+    factores = cargar_factores_et0()
+    clima_semana = corregir_et0(pronostico, factores)
+    kc = curva_kc(clima_semana.index, cultivo, temporada_de(hoy))
+    suelo = suelos.loc[suelo_nombre]
+    taw = agua_total_disponible(suelo["theta_cc"], suelo["theta_pmp"],
+                                raiz["zr_m"], raiz["fraccion_mojada"])
+    plan = plan_semanal(clima_semana, kc, hoy, pd.Timestamp(ultimo), taw, raiz["p"], umbral,
+                        sistema["eficiencia"], intensidad)
+    semana = plan[plan["pronostico"]]
+
+    def dia_corto(fecha):
+        return f"{t['dias_semana'][fecha.day_of_week]} {fecha.day} {t['meses_cortos'][fecha.month - 1]}"
+
+    siguiente = proximo_riego(plan)
+    s1, s2, s3, s4 = st.columns(4)
+    with s1.container(border=True):
+        if siguiente is None:
+            st.metric(t["s_proximo"], t["s_ninguno"])
+        else:
+            st.metric(t["s_proximo"], t["s_hoy"] if siguiente[0] == hoy else dia_corto(siguiente[0]))
+    with s2.container(border=True):
+        horas = "—" if siguiente is None else f"{numero(siguiente[1], 1, t)} h"
+        st.metric(t["s_horas"], horas)
+    with s3.container(border=True):
+        st.metric(t["s_lluvia"], f"{numero(semana['lluvia_mm'].sum(), 1, t)} mm")
+    with s4.container(border=True):
+        factor = factores.get(hoy.month, 1.0)
+        st.metric(t["s_et0"], f"{numero(semana['et0_mm'].sum(), 1, t)} mm",
+                  help=t["s_et0_ayuda"].format(factor=numero(factor, 2, t)))
+
+    st.markdown(f"**{t['s_grafico']}**")
+    st.caption(t["s_grafico_nota"])
+    agua = plan[["agua_disponible_mm", "umbral_mm"]].rename(columns={
+        "agua_disponible_mm": t["serie_agua"], "umbral_mm": t["serie_umbral"]})
+    st.line_chart(agua, color=["#8B5A2B", NARANJO])
+
+    st.markdown(f"**{t['s_tabla']}**")
+    col = t["s_col"]
+    accion = [t["accion_regar"] if r > 0 else t["accion_esperar"] if e else t["accion_nada"]
+              for r, e in zip(semana["riego_neto_mm"], semana["espera_lluvia"])]
+    tabla_semana = pd.DataFrame({
+        col["dia"]: [dia_corto(f) for f in semana.index],
+        col["tmax"]: semana["tmax"].round(0),
+        col["lluvia"]: semana["lluvia_mm"],
+        col["prob"]: semana["prob_lluvia_pct"],
+        col["etc"]: semana["etc_mm"].round(1),
+        col["accion"]: accion,
+        col["horas"]: [numero(h, 1, t) if h > 0 else "" for h in semana["horas_riego"]],
+    })
+    st.dataframe(tabla_semana, hide_index=True, width="stretch")
+    st.caption(t["s_nota"])
+
+
+with tab_semana:
+    mostrar_semana()
 
 with tab_programa:
     st.markdown(t["programa_intro"])
