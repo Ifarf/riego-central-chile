@@ -1,0 +1,9 @@
+estacion,dias_validacion,r_con_inia,sesgo_mm_dia,error_abs_mm_dia
+Rayentué,1096,0.999,0.02,0.04
+Liceo Juan Buchanan,1096,0.999,0.03,0.04
+El Tambo,1094,0.999,0.03,0.04
+Peor es Nada,1090,0.999,0.01,0.05
+San Jorge Los Niches,1072,0.998,0.04,0.05
+San Clemente,1091,0.999,0.03,0.04
+Santa Amada,1093,0.999,0.03,0.05
+Miraflores,1073,1.0,0.02,0.03
