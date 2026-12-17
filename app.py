@@ -114,7 +114,7 @@ TEXTOS = {
         "s_et0": "Reference ET0 (7 days)",
         "s_et0_ayuda": "Forecast ET0 corrected with the INIA station (factor {factor} for this month).",
         "s_grafico": "Water available to the roots (mm)",
-        "s_grafico_nota": "From your last irrigation to the end of the forecast. Irrigate when the brown line drops to the orange line.",
+        "s_grafico_nota": "From your last irrigation to the end of the forecast. Irrigate when the blue line drops to the red dashed line.",
         "s_tabla": "Plan for the week",
         "s_col": {"dia": "Day", "tmax": "Max temp (°C)", "lluvia": "Rain (mm)",
                   "prob": "Rain chance (%)", "etc": "Crop use (mm)", "accion": "What to do",
@@ -146,7 +146,7 @@ TEXTOS = {
         "d_intervalo": "Shortest interval",
         "d_dias": "days",
         "d_grafico": "Water available to the roots (mm)",
-        "d_grafico_nota": "When the brown line drops to the orange line, it is time to irrigate.",
+        "d_grafico_nota": "When the blue line drops to the red dashed line, it is time to irrigate.",
         "serie_agua": "Water available",
         "serie_umbral": "Irrigation threshold",
         "tt_fecha": "Date",
@@ -308,7 +308,7 @@ Miraflores in Maule) and Open-Meteo. Full details and code on [GitHub]({url}).
         "s_et0": "ET0 de referencia (7 días)",
         "s_et0_ayuda": "ET0 del pronóstico corregida con la estación INIA (factor {factor} para este mes).",
         "s_grafico": "Agua disponible para la raíz (mm)",
-        "s_grafico_nota": "Desde tu último riego hasta el final del pronóstico. Toca regar cuando la línea café baja hasta la naranja.",
+        "s_grafico_nota": "Desde tu último riego hasta el final del pronóstico. Toca regar cuando la línea azul baja hasta la roja punteada.",
         "s_tabla": "Plan de la semana",
         "s_col": {"dia": "Día", "tmax": "T° máx (°C)", "lluvia": "Lluvia (mm)",
                   "prob": "Prob. lluvia (%)", "etc": "Consumo (mm)", "accion": "Qué hacer",
@@ -340,7 +340,7 @@ Miraflores in Maule) and Open-Meteo. Full details and code on [GitHub]({url}).
         "d_intervalo": "Intervalo más corto",
         "d_dias": "días",
         "d_grafico": "Agua disponible para la raíz (mm)",
-        "d_grafico_nota": "Cuando la línea café baja hasta la línea naranja, toca regar.",
+        "d_grafico_nota": "Cuando la línea azul baja hasta la línea roja punteada, toca regar.",
         "serie_agua": "Agua disponible",
         "serie_umbral": "Umbral de riego",
         "tt_fecha": "Fecha",
@@ -656,14 +656,17 @@ def grafico_agua(agua, t):
     """Agua disponible y umbral de riego, sin zoom (en el celular el zoom se activa sin querer)."""
     largo = agua.rename_axis("fecha").reset_index().melt(
         "fecha", var_name="serie", value_name="mm")
-    grafico = alt.Chart(largo).mark_line().encode(
+    grafico = alt.Chart(largo).mark_line(strokeWidth=2.2).encode(
         # Una etiqueta por día en el plan semanal; en la temporada, una por semana
         x=alt.X("fecha:T", title=None, axis=alt.Axis(
             format="%d-%m", labelAngle=-90, tickCount="day" if len(agua) <= 45 else "week")),
         y=alt.Y("mm:Q", title="mm", scale=alt.Scale(zero=True)),
         color=alt.Color("serie:N", title=None,
-                        scale=alt.Scale(domain=list(agua.columns), range=["#8B5A2B", NARANJO]),
-                        legend=alt.Legend(orient="bottom")),
+                        scale=alt.Scale(domain=list(agua.columns), range=["#2E6FB7", "#C0392B"]),
+                        legend=alt.Legend(orient="bottom", symbolStrokeWidth=3)),
+        # Agua disponible: línea continua; umbral: línea punteada
+        strokeDash=alt.StrokeDash("serie:N", legend=None,
+                                  scale=alt.Scale(domain=list(agua.columns), range=[[1, 0], [6, 4]])),
         tooltip=[alt.Tooltip("fecha:T", title=t["tt_fecha"], format="%d-%m-%Y"),
                  alt.Tooltip("serie:N", title=t["tt_serie"]),
                  alt.Tooltip("mm:Q", title="mm", format=".1f")],
