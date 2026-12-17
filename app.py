@@ -149,6 +149,8 @@ TEXTOS = {
         "d_grafico_nota": "When the brown line drops to the orange line, it is time to irrigate.",
         "serie_agua": "Water available",
         "serie_umbral": "Irrigation threshold",
+        "tt_fecha": "Date",
+        "tt_serie": "Series",
         "d_tabla": "Irrigation calendar",
         "d_col_fecha": "Date",
         "d_columnas": {
@@ -341,6 +343,8 @@ Miraflores in Maule) and Open-Meteo. Full details and code on [GitHub]({url}).
         "d_grafico_nota": "Cuando la línea café baja hasta la línea naranja, toca regar.",
         "serie_agua": "Agua disponible",
         "serie_umbral": "Umbral de riego",
+        "tt_fecha": "Fecha",
+        "tt_serie": "Serie",
         "d_tabla": "Calendario de riegos",
         "d_col_fecha": "Fecha",
         "d_columnas": {
@@ -648,6 +652,25 @@ with c4.container(border=True):
     st.metric(t["m_horas"], f"{numero(horas_pico, 1, t)} {t['unidad_horas']}",
               help=t["m_horas_ayuda"].format(intensidad=numero(intensidad, 2, t)))
 
+def grafico_agua(agua, t):
+    """Agua disponible y umbral de riego, sin zoom (en el celular el zoom se activa sin querer)."""
+    largo = agua.rename_axis("fecha").reset_index().melt(
+        "fecha", var_name="serie", value_name="mm")
+    grafico = alt.Chart(largo).mark_line().encode(
+        # Una etiqueta por día en el plan semanal; en la temporada, una por semana
+        x=alt.X("fecha:T", title=None, axis=alt.Axis(
+            format="%d-%m", labelAngle=-90, tickCount="day" if len(agua) <= 45 else "week")),
+        y=alt.Y("mm:Q", title="mm", scale=alt.Scale(zero=True)),
+        color=alt.Color("serie:N", title=None,
+                        scale=alt.Scale(domain=list(agua.columns), range=["#8B5A2B", NARANJO]),
+                        legend=alt.Legend(orient="bottom")),
+        tooltip=[alt.Tooltip("fecha:T", title=t["tt_fecha"], format="%d-%m-%Y"),
+                 alt.Tooltip("serie:N", title=t["tt_serie"]),
+                 alt.Tooltip("mm:Q", title="mm", format=".1f")],
+    )
+    st.altair_chart(grafico, width="stretch")
+
+
 # --- Pestañas ---
 tab_balance, tab_diario, tab_semana, tab_programa, tab_metodo = st.tabs(
     [t["tab_balance"], t["tab_diario"], t["tab_semana"], t["tab_programa"], t["tab_metodo"]]
@@ -716,7 +739,7 @@ with tab_diario:
         t["serie_umbral"]: (sim["taw_mm"] - umbral * sim["raw_mm"]).round(1),
     })
     agua = agua[sim["activo"]]
-    st.line_chart(agua, color=["#8B5A2B", NARANJO])
+    grafico_agua(agua, t)
 
     st.markdown(f"**{t['d_tabla']}**")
     calendario = sim[sim["riego_neto_mm"] > 0][list(t["d_columnas"])].rename(
@@ -774,7 +797,7 @@ def mostrar_semana():
     st.caption(t["s_grafico_nota"])
     agua = plan[["agua_disponible_mm", "umbral_mm"]].rename(columns={
         "agua_disponible_mm": t["serie_agua"], "umbral_mm": t["serie_umbral"]})
-    st.line_chart(agua, color=["#8B5A2B", NARANJO])
+    grafico_agua(agua, t)
 
     st.markdown(f"**{t['s_tabla']}**")
     col = t["s_col"]
