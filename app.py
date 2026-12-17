@@ -15,6 +15,7 @@ Los colores y la tipografía se definen en .streamlit/config.toml.
 Ejecutar en el computador con:  python3 -m streamlit run app.py
 """
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -653,21 +654,27 @@ tab_balance, tab_diario, tab_semana, tab_programa, tab_metodo = st.tabs(
 )
 
 with tab_balance:
-    col_izq, col_der = st.columns(2)
-    with col_izq:
-        st.markdown(f"**{t['kc_titulo']}**")
-        st.caption(t["kc_nota"])
-        st.line_chart(tabla[f"kc_{cultivo_es}"].rename("Kc"), color=VERDE)
-    with col_der:
-        st.markdown(f"**{t['balance_titulo']}**")
-        st.caption(t["balance_nota"])
-        balance = programa[["etc_mm", "lluvia_efectiva_mm", "bruta_mm"]].rename(columns={
-            "etc_mm": t["serie_etc"],
-            "lluvia_efectiva_mm": t["serie_lluvia"],
-            "bruta_mm": t["serie_riego"],
-        })
-        balance.index = balance.index.strftime("%Y-%m")   # este formato mantiene el orden
-        st.bar_chart(balance, stack=False, color=[VERDE, CELESTE, NARANJO])
+    st.markdown(f"**{t['kc_titulo']}**")
+    st.caption(t["kc_nota"])
+    # Fechas en formato numérico (año-mes) para que no salgan los meses en inglés
+    kc_datos = tabla[f"kc_{cultivo_es}"].rename("Kc").rename_axis("fecha").reset_index()
+    st.altair_chart(
+        alt.Chart(kc_datos).mark_line(color=VERDE).encode(
+            x=alt.X("fecha:T", title=None, axis=alt.Axis(format="%Y-%m", labelAngle=-90)),
+            y=alt.Y("Kc:Q"),
+        ),
+        width="stretch",
+    )
+
+    st.markdown(f"**{t['balance_titulo']}**")
+    st.caption(t["balance_nota"])
+    balance = programa[["etc_mm", "lluvia_efectiva_mm", "bruta_mm"]].rename(columns={
+        "etc_mm": t["serie_etc"],
+        "lluvia_efectiva_mm": t["serie_lluvia"],
+        "bruta_mm": t["serie_riego"],
+    })
+    balance.index = balance.index.strftime("%Y-%m")   # este formato mantiene el orden
+    st.bar_chart(balance, stack=False, color=[VERDE, CELESTE, NARANJO])
 
     st.markdown(f"**{t['horas_titulo']}**")
     horas = programa["horas_dia"].copy()
